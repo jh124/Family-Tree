@@ -1,4 +1,4 @@
-# Keep original family files and local builds off the public site
+# Private research and local builds
 *.ged
 *.gedcom
 *.pdf
@@ -8,3 +8,7 @@ inputs/
 private/
 __pycache__/
 .DS_Store
+records.js
+records.json
+stories.json
+tools/build.py
