@@ -71,7 +71,7 @@ def main():
         if any(path.exists() for path in targets):
             raise SystemExit('Move any previous private working files before unpacking.')
         targets[-1].parent.mkdir(parents=True, exist_ok=True)
-        stories = {k: data.pop(k) for k in ('highlights', 'familyCounts', 'aliases')}
+        stories = {k: data.pop(k) for k in ('highlights', 'familyCounts', 'aliases', 'contactEmail') if k in data}
         targets[0].write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
         targets[1].write_text(json.dumps(stories, indent=2, ensure_ascii=False), encoding='utf-8')
         targets[2].write_bytes(script)

@@ -201,6 +201,11 @@ async function copyLink(button) {
   }
   button.innerHTML = icon('Check') + ' Link copied';
 }
+function contactNote() {
+  if (!archive.contactEmail) return '';
+  const email = safe(archive.contactEmail);
+  return `<footer class="contactNote"><span>Spot an error or have more information?</span> <span>Email me at <a href="mailto:${email}">${email}</a>.</span></footer>`;
+}
 function header() {
   $('nav').innerHTML = Object.entries(links)
     .map(
@@ -383,6 +388,7 @@ function showPerson(p, old) {
  )}${people('Children on this tree', p.children)}
  ${sources ? `<h3 id="profileRefs" tabindex="-1">Sources · ${p.refs.length}</h3><small>Open a record to check the details. Indexes and compiled trees are research leads.</small><div class="sources">${sources}</div>` : '<p>Family testimony is the only source for this entry. No independent public record is linked.</p>'}
  </div>`;
+  panel.insertAdjacentHTML('beforeend', contactNote());
   panel.scrollTop = 0;
   panel.querySelector('[data-act=close]').focus({ preventScroll: true });
 }
@@ -556,6 +562,7 @@ document.addEventListener('keydown', (e) => {
     }
   } else if (state.view === 'tree') treeKey(e);
 });
+$('main').insertAdjacentHTML('afterend', contactNote());
 document.body.classList.remove('locked');
 window.addEventListener('hashchange', route);
 route();

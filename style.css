@@ -322,10 +322,44 @@ kbd {
 .primary:hover {
   background: #123b30;
 }
+body[data-view='tree'] {
+  display: grid;
+  grid-template-rows: var(--top) minmax(0, 1fr) auto;
+  height: 100vh;
+  height: 100dvh;
+}
 [data-view='tree'] main {
   position: relative;
-  height: calc(100dvh - var(--top) - var(--nav));
   overflow: hidden;
+}
+.contactNote {
+  border-top: 1px solid var(--line);
+  background: var(--paper);
+  color: #495c55;
+  padding: 10px 12px;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: center;
+}
+.contactNote span {
+  display: inline-block;
+}
+.contactNote a {
+  color: var(--green);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+#panel .profile {
+  padding-bottom: 22px;
+}
+#panel .contactNote {
+  padding: 16px 12px 22px;
+}
+@media (max-width: 650px), (max-height: 520px) {
+  .contactNote {
+    padding: 6px 10px;
+    font-size: 13px;
+  }
 }
 [data-view='tree'] #toolbar {
   background: linear-gradient(var(--cream) 0%, #f8f8f2ed 65%, #f8f8f200);
