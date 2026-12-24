@@ -1,0 +1,10 @@
+# Keep original family files and local builds off the public site
+*.ged
+*.gedcom
+*.pdf
+*.zip
+*.env
+inputs/
+private/
+__pycache__/
+.DS_Store
