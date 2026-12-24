@@ -296,7 +296,8 @@ function guide() {
  <p>Colors indicate the evidence for a relationship. A dashed line bridges relatives hidden by a filter. “c.” marks an estimated date. Two years separated by a slash reflect old calendar conventions. Some personal details are withheld for living people.</p>
  <button data-act="filter" class="controls">${icon('SlidersHorizontal')} Evidence guide & filters</button>
  <h3>About the archive</h3><p>Harper &amp; Foster family research · December 2026. Sources include census schedules, wills, vital records, family recollections and published genealogies. Some external archives require an account.</p>
- <small>Landscape · John Frederick Kensett, <a target="_blank" rel="noopener" href="https://www.metmuseum.org/art/collection/search/11310">Hudson River Scene</a>, The Metropolitan Museum of Art, public domain. Map data by Natural Earth. Icons by Lucide. Set in Lora and DM Sans.</small>`,
+ <small>Landscape · John Frederick Kensett, <a target="_blank" rel="noopener" href="https://www.metmuseum.org/art/collection/search/11310">Hudson River Scene</a>, The Metropolitan Museum of Art, public domain. Map data by Natural Earth. Icons by Lucide. Set in Lora and DM Sans.</small>
+ ${contactNote()}`,
     'guide',
   );
 }
@@ -562,7 +563,6 @@ document.addEventListener('keydown', (e) => {
     }
   } else if (state.view === 'tree') treeKey(e);
 });
-$('main').insertAdjacentHTML('afterend', contactNote());
 document.body.classList.remove('locked');
 window.addEventListener('hashchange', route);
 route();

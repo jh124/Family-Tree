@@ -71,7 +71,7 @@ const familyAccess = (() => {
     remembered = saved;
     archive = data;
     const app = document.createElement('script');
-    app.src = './app.js?access=2';
+    app.src = './app.js?access=3';
     app.onload = () => {
       gate.remove();
       if (!saved) toast('Browser storage unavailable. Enter the password again next visit.');

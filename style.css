@@ -322,14 +322,10 @@ kbd {
 .primary:hover {
   background: #123b30;
 }
-body[data-view='tree'] {
-  display: grid;
-  grid-template-rows: var(--top) minmax(0, 1fr) auto;
-  height: 100vh;
-  height: 100dvh;
-}
 [data-view='tree'] main {
   position: relative;
+  height: calc(100vh - var(--top) - var(--nav));
+  height: calc(100dvh - var(--top) - var(--nav));
   overflow: hidden;
 }
 .contactNote {
@@ -354,6 +350,10 @@ body[data-view='tree'] {
 }
 #panel .contactNote {
   padding: 16px 12px 22px;
+}
+.guide .contactNote {
+  margin-top: 20px;
+  padding: 16px 0 0;
 }
 @media (max-width: 650px), (max-height: 520px) {
   .contactNote {
@@ -1859,8 +1859,8 @@ h4 {
   .brand img {
     margin: 0;
   }
-  #actions .help {
-    display: none;
+  #actions button {
+    width: 30px;
   }
 }
 .node.narrow {
@@ -2240,7 +2240,7 @@ body:not(.locked) #gate {
   }
 }
 @media (max-width: 358px) {
-  #actions .help {
+  .brand img {
     display: none;
   }
   .welcome h1 {
