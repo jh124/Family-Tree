@@ -290,7 +290,8 @@ function guide() {
   modal(
     `<div class="modalHead"><h2>Our family archive</h2>${btn('closeModal', 'X', 'Close')}</div>
  <p>The Harper and Foster lines meet at the bottom of the tree. Follow the branches upward to travel back in time.</p>
- ${archive.recent?.length ? '<h3>Recent findings</h3>' + archive.recent.slice(0, 8).map(([id, title]) => row(P[id], title)).join('') : ''}
+ ${archive.recent?.length ? '<h3>Recent findings</h3>' + archive.recent.slice(0,5).map(([id,title]) => row(P[id],title)).join('') : ''}
+ ${archive.recent?.length > 5 ? '<details><summary>Earlier findings (' + (archive.recent.length-5) + ')</summary>' + archive.recent.slice(5).map(([id,title]) => row(P[id],title)).join('') + '</details>' : ''}
  <h3>Getting around</h3><p>Drag the canvas or use the arrow keys to move. Scroll, pinch, or use + and − to zoom. Select a name to see relatives, places and sources. Use the small chevrons to follow parents.</p>
  <p>Select Trace line on a profile to isolate its paths down the tree. Use the house to return to recent generations and the frame to fit the whole tree. The search shortcut is <kbd>/</kbd>. Select Share to scan a QR code or copy a link to this page or profile. Relatives will need the family password the first time they visit. Use the lock to forget this browser.</p>
  <h3>Reading the records</h3><p>Some relatives appear on multiple branches. Each person counts once. Generation labels count from the youngest entry. The family tree records direct ancestors, so many siblings and children are absent.</p>
