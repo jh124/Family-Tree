@@ -290,12 +290,13 @@ function guide() {
   modal(
     `<div class="modalHead"><h2>Our family archive</h2>${btn('closeModal', 'X', 'Close')}</div>
  <p>The Harper and Foster lines meet at the bottom of the tree. Follow the branches upward to travel back in time.</p>
+ ${archive.recent?.length ? '<h3>Recent findings</h3>' + archive.recent.slice(0, 8).map(([id, title]) => row(P[id], title)).join('') : ''}
  <h3>Getting around</h3><p>Drag the canvas or use the arrow keys to move. Scroll, pinch, or use + and − to zoom. Select a name to see relatives, places and sources. Use the small chevrons to follow parents.</p>
  <p>Select Trace line on a profile to isolate its paths down the tree. Use the house to return to recent generations and the frame to fit the whole tree. The search shortcut is <kbd>/</kbd>. Select Share to scan a QR code or copy a link to this page or profile. Relatives will need the family password the first time they visit. Use the lock to forget this browser.</p>
  <h3>Reading the records</h3><p>Some relatives appear on multiple branches. Each person counts once. Generation labels count from the youngest entry. The family tree records direct ancestors, so many siblings and children are absent.</p>
  <p>Colors indicate the evidence for a relationship. A dashed line bridges relatives hidden by a filter. “c.” marks an estimated date. Two years separated by a slash reflect old calendar conventions. Some personal details are withheld for living people.</p>
  <button data-act="filter" class="controls">${icon('SlidersHorizontal')} Evidence guide & filters</button>
- <h3>About the archive</h3><p>Harper &amp; Foster family research · December 2026. Sources include census schedules, wills, vital records, family recollections and published genealogies. Some external archives require an account.</p>
+ <h3>About the archive</h3><p>Harper &amp; Foster family research · ${safe(archive.asOf || 'December 2026')}. Sources include census schedules, wills, vital records, family recollections and published genealogies. Some external archives require an account.</p>
  <small>Landscape · John Frederick Kensett, <a target="_blank" rel="noopener" href="https://www.metmuseum.org/art/collection/search/11310">Hudson River Scene</a>, The Metropolitan Museum of Art, public domain. Map data by Natural Earth. Icons by Lucide. Set in Lora and DM Sans.</small>
  ${contactNote()}`,
     'guide',
@@ -367,7 +368,7 @@ function showPerson(p, old) {
           .reverse()
           .map(
             (id, k) =>
-              `<button data-person="${id}" class="pathItem ${id === 219 && route.at(-k - 2) === 107 ? 'probable' : P[id].grade}"><b></b>${safe(P[id].name)}</button>`,
+              `<button data-person="${id}" class="pathItem ${P[route.at(-k - 2)]?.parents.find(([pid]) => pid === id)?.[1] || P[id].grade}"><b></b>${safe(P[id].name)}</button>`,
           )
           .join('')}</details>`,
     )
@@ -375,6 +376,7 @@ function showPerson(p, old) {
   panel.innerHTML = `<div class="panelBar">${old && old !== p.id ? `<button class="prev" data-person="${old}">${icon('ChevronLeft', 16)} ${safe(P[old].name)}</button>` : '<span class="eyebrow">Family record</span>'}<div>${btn('share', 'Share2', 'Share profile')}${btn('close', 'X', 'Close profile')}</div></div>
  <div class="profile"><div class="portrait">${stamp(p)}<div><h2 id="personName">${safe(p.name)}</h2><span>${safe([p.years, p.age != null ? 'Age ' + p.age : ''].filter(Boolean).join(' · '))}</span></div></div>
  <div class="meta">${badge(p.grade)} <span>${p.side} · ${gen(p.level)}</span></div>
+ ${p.children.some(([, grade]) => grade !== p.grade) ? '<p class="caution">The evidence differs by child. See Family connections below for each relationship.</p>' : ''}
  <div class="profileActions"><button class="primary" data-act="locate">${icon('Network')} Show in tree</button>${p.id === 1 ? '' : '<button class="controls" data-act="trace">' + icon('Route', 16) + ' Trace line</button>'}</div>
  ${sourceJump}
  ${path}
@@ -418,6 +420,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   if (person) {
+    if ($('#modal').open) $('#modal').close();
     if (!allowed(P[person])) toast('Showing both sides and all evidence types');
     navigate(state.view, +person);
     return;
