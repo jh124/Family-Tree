@@ -881,13 +881,15 @@ h4 {
 .dirRow,
 .moment,
 .story button,
-.sources a {
+.sources a,
+.sources .paperSource {
   -webkit-user-select: text;
   user-select: text;
   overflow-wrap: anywhere;
 }
 .personRow,
-.sources a {
+.sources a,
+.sources .paperSource {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -897,7 +899,8 @@ h4 {
   text-decoration: none;
 }
 .personRow > span:nth-child(2),
-.sources a span {
+.sources a span,
+.sources .paperSource span {
   flex: 1;
 }
 .personRow strong {
@@ -912,7 +915,8 @@ h4 {
 .sources a:hover {
   background: #f0f3eb;
 }
-.sources a {
+.sources a,
+.sources .paperSource {
   font-size: 14px;
   line-height: 1.45;
 }
@@ -1667,10 +1671,12 @@ h4 {
   color: var(--green);
   font-weight: 700;
 }
-.sources a span {
+.sources a span,
+.sources .paperSource span {
   overflow-wrap: anywhere;
 }
-.sources a span small {
+.sources a span small,
+.sources .paperSource span small {
   font-size: 13px;
   margin-top: 4px;
 }
@@ -1682,13 +1688,15 @@ h4 {
   margin-top: 6px;
 }
 .cites a,
+.cites .paperRef,
 .general {
   color: #315f55;
   font-size: 12px;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.cites a {
+.cites a,
+.cites .paperRef {
   font-weight: 700;
   display: inline-flex;
   align-items: center;

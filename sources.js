@@ -24,6 +24,8 @@ const storySources = {
 const childSources = { 10709: 'N14', 39: 'H41 H42 H59', 3686: 'J19', 5355: 'N45' };
 function reference(id) {
   const [title, url] = archive.sources[id];
+  if (!url && /^PK[0-9]+$/.test(id))
+    return { title, url: '', host: 'Private collection', type: 'Family papers', access: ' · See the numbered photos in the family packet' };
   const host = new URL(url).hostname.replace(/^www\./, '');
   let type = 'Other records';
   if (/FamilySearch (tree|profile)|Anc[e]stry member tree/i.test(title)) type = 'Research trees';
@@ -48,6 +50,7 @@ function citations(codes) {
     ? `<span class="cites">${ids
         .map((id) => {
           const { title, url, host, access } = reference(id);
+          if (!url) return `<span class="paperRef" title="${safe(title)}">${safe(id)} · Family papers</span>`;
           return `<a target="_blank" rel="noopener noreferrer" href="${safe(url)}" title="${safe(title + ' · ' + host + access)}" aria-label="${safe(id + ' · ' + title + access)}">${id} ${icon('ExternalLink', 12)}</a>`;
         })
         .join('')}</span>`
@@ -55,6 +58,7 @@ function citations(codes) {
 }
 function primaryLink(ref) {
   const { title, url, host, access } = reference(ref);
+  if (!url) return `<div class="paperSource"><small>${safe(ref)}</small><span>${safe(title)}<small>${safe(host + access)}</small></span>${icon('BookOpen', 15)}</div>`;
   return `<a href="${safe(url)}" rel="noopener noreferrer" target="_blank"><small>${ref}</small><span>${safe(title)}<small>${safe(host + access)}</small></span>${icon('ExternalLink', 15)}</a>`;
 }
 function bibliography() {
@@ -84,7 +88,7 @@ function bibliography() {
     <details class="method"><summary>${icon('Info', 16)} How to check a relationship</summary>
       <p>Compare both profiles. Look for a record naming both people, then check dates, places and relatives. A shared household in a census doesn’t establish parentage.</p>
       <p>A citation code opens the record for a fact. “Profile sources” lists records for the whole person. Indexes, transcriptions and family trees can help you find originals. Some archives require an account.</p>
-      <p>Evidence tags describe relationships. Individual facts can still be uncertain. Family testimony may have no public link.</p>
+      <p>Evidence tags describe relationships. Individual facts can still be uncertain. Family papers cite the original photo numbers. Private photographs and testimony stay offline.</p>
     </details></div>
     <div id="sourceList"></div>`,
   );

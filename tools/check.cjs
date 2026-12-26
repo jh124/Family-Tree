@@ -4,14 +4,16 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 const archive = { ...JSON.parse(fs.readFileSync('private/records.json', 'utf8')),
                   ...JSON.parse(fs.readFileSync('private/stories.json', 'utf8')) };
-const setup = ['tree', 'views', 'sources', 'app']
+const setup = ['icons', 'tree', 'views', 'sources', 'app']
   .map((n) => fs.readFileSync(n + '.js', 'utf8'))
   .join('\n')
   .split(/document\.addEventListener\(["']click["']/)[0];
 vm.runInNewContext(
   setup +
     `
-for(const ref of Object.keys(archive.sources))assert.ok(/^https?:/.test(reference(ref).url),ref)
+for(const ref of Object.keys(archive.sources))assert.ok(/^https?:/.test(reference(ref).url) ||
+  (/^PK[0-9]+$/.test(ref) && reference(ref).url === '' &&
+   reference(ref).type === 'Family papers' && !primaryLink(ref).includes('href=') && !citations(ref).includes('href=')),ref)
 for(const refs of [...Object.values(storySources),...Object.values(childSources)])for(const id of refs.split(' ')) reference(id);
 for(const p of records){
  assert(p.name&&p.routes.length&&grades[p.grade]);
