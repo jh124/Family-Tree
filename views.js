@@ -394,7 +394,7 @@ function statistics() {
      : ''
  }
  </div>
- ${facts.length ? '<h2 class="sectionTitle">People & stories</h2><div class="stories">' + facts.map(([i, k, title, story]) => `<article class="box story"><button data-person="${i}"><div class="spread">${icon(k, 25)}${badge(P[i].grade)}</div><h3>${title}</h3><p>${story}</p><div class="spread"><strong>${safe(P[i].name)}${P[i].supported ? '' : ' · Provisional path'}</strong>${icon('ChevronRight', 16)}</div></button>${citations(storySources[i])}</article>`).join('') + '</div>' : ''}`,
+ ${facts.length ? '<h2 class="sectionTitle">People & stories</h2><div class="stories">' + facts.map(([i, k, title, story, refs]) => `<article class="box story"><button data-person="${i}"><div class="spread">${icon(k, 25)}${badge(P[i].grade)}</div><h3>${title}</h3><p>${story}</p><div class="spread"><strong>${safe(P[i].name)}${P[i].supported ? '' : ' · Provisional path'}</strong>${icon('ChevronRight', 16)}</div></button>${citations(refs || storySources[i])}</article>`).join('') + '</div>' : ''}`,
   );
 }
 function viewAction(act, b) {
