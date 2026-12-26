@@ -1,4 +1,6 @@
 'use strict';
+const sorts = ['Surname', 'First name', 'Generation', 'Earliest birth', 'Latest birth', 'Longest life'];
+const placeKinds = ['All places', 'Birthplaces', 'Life & work'];
 const viewState = {
   query: '',
   exact: '',
@@ -14,9 +16,19 @@ function select(id, opts, value, label) {
 function empty(msg = 'No people match these filters.') {
   return `<div class="empty">${icon('Search', 28)}<p>${msg}</p><button class="controls" data-act="clear">Clear filters</button></div>`;
 }
-function layout(title, desc, html) {
-  $('#page').innerHTML =
-    `<div class="sheet"><h1>${title}</h1><p class="intro">${desc}</p>${html}<div class="end"><button data-act="info">${icon('BookOpen', 16)} About the archive</button> <span>Harper &amp; Foster</span></div></div>`;
+function layout(title, tools, html) {
+  $('#page').innerHTML = `<div class="sheet">
+    <div class="pageHead"><h1>${title}</h1>${tools ? `<div class="listTools">${tools}</div>` : ''}</div>
+    ${html}
+    <div class="end"><button data-act="info">${icon('BookOpen', 16)} Archive guide</button></div></div>`;
+}
+function searchField(id, value, label, placeholder) {
+  return `<label>${icon('Search', 18)}<input id="${id}" type="search" aria-label="${label}" placeholder="${placeholder}" value="${safe(value)}"></label>`;
+}
+function refreshView(draw, control) {
+  draw();
+  syncFilters();
+  document.getElementById(control)?.focus({ preventScroll: true });
 }
 function renderView() {
   switch (state.view) {
@@ -40,10 +52,13 @@ function renderView() {
 function people() {
   layout(
     'Family directory',
-    'Search these branches by name, year or place. Select a person to follow their family connections.',
-    `<div class="listTools"><label>${icon('Search', 18)}<input id="filterPeople" type="search" aria-label="Filter directory" placeholder="Filter people" value="${safe(viewState.query)}"></label>
- ${select('sort', ['Surname', 'First name', 'Generation', 'Earliest birth', 'Latest birth', 'Longest life'], viewState.sort, 'Sort by')}</div>
- <div id="directory"></div>`,
+    searchField(
+      'filterPeople',
+      viewState.query,
+      'Filter people by name, year or place',
+      'Name, year or place',
+    ) + select('sort', sorts, viewState.sort, 'Sort by'),
+    '<div id="directory"></div>',
   );
   const fill = () => {
     let arr = visible.filter((p) =>
@@ -68,11 +83,11 @@ function people() {
       }
     });
     $('#directory').innerHTML = arr.length
-      ? `<div class="dirRow labels"><span>Name · ${arr.length}</span><span>Life dates</span><span>Branch</span><span>Recorded place</span><span>Evidence</span><span></span></div>` +
+      ? `<div class="dirRow labels"><span>Name <span class="resultTotal" role="status">${arr.length.toLocaleString()}</span></span><span>Life dates</span><span>Branch</span><span>Recorded place</span><span>Evidence</span><span></span></div>` +
         arr
           .map(
             (p) =>
-              `<button class="dirRow" data-person="${p.id}"><span>${stamp(p)}<strong>${safe(p.name)}</strong></span><span>${safe(p.years || '—')}${p.age != null ? ' · ' + p.age + ' yrs' : ''}</span><span>${p.side}<small>${gen(p.level)}</small></span><span>${safe(p.loc[0] || '—')}</span>${badge(p.grade)}${icon('ChevronRight', 16)}</button>`,
+              `<button class="dirRow" data-person="${p.id}"><span>${stamp(p)}<strong>${safe(p.name)}</strong></span><span>${safe(p.years || (p.private ? 'Dates private' : '—'))}${p.age != null ? `<small>Age ${p.age}</small>` : ''}</span><span>${p.side}<small>${gen(p.level)}</small></span><span>${safe(p.loc[0] || '—')}</span>${badge(p.grade)}${icon('ChevronRight', 16)}</button>`,
           )
           .join('')
       : empty();
@@ -80,10 +95,12 @@ function people() {
   $('#filterPeople').oninput = (e) => {
     viewState.exact = '';
     viewState.query = e.target.value;
+    syncFilters();
     fill();
   };
   $('#sort').onchange = (e) => {
     viewState.sort = e.target.value;
+    syncFilters();
     fill();
   };
   fill();
@@ -106,7 +123,7 @@ function eventsList() {
   );
 }
 function timeline() {
-  let seen = new Set();
+  const seen = new Set();
   const arr = eventsList()
     .filter((e) => e.y)
     .sort((a, b) => orderedDate(a.date) - orderedDate(b.date))
@@ -138,48 +155,63 @@ function timeline() {
   let block = '',
     decade;
   for (const e of list) {
-    let d = Math.floor(e.y / 10) * 10;
+    const d = Math.floor(e.y / 10) * 10;
     if (decade !== d) {
-      block += `<h2>${d}s</h2>`;
+      if (decade != null) block += '</div></section>';
+      block += `<section class="decade"><h2>${d}s</h2><div>`;
       decade = d;
     }
-    block += `<button class="moment ${e.p.grade}" data-person="${e.p.id}"><time>${safe(pretty(e.date))}</time><span class="dot"></span><span><small>${safe(e.type)}${e.place ? ' · ' + safe(e.place) : ''}</small><strong>${safe(e.names || e.p.name)}</strong></span>${icon('ChevronRight', 16)}</button>`;
+    block += `<button class="moment ${e.p.grade}" data-person="${e.p.id}">
+      <time>${safe(pretty(e.date))}</time><span class="dot"></span>
+      <span><strong>${safe(e.names || e.p.name)}</strong>
+      <small>${safe(e.type)}${e.place ? ' · ' + safe(e.place) : ''}</small></span>
+      ${badge(e.p.grade)}${icon('ChevronRight', 16)}</button>`;
   }
+  if (block) block += '</div></section>';
   layout(
-    'Family timeline',
-    'Dated events from both family records and historical sources. “c.” means the year is approximate.',
-    `<div class="listTools">${select('era', eras, viewState.era, 'Century')}${select('kind', types, viewState.kind, 'Event type')}<small>${list.length} events</small></div><div class="chronicle">${block || empty('No events match this selection.')}</div>`,
+    'Timeline',
+    select('era', eras, viewState.era, 'Century') + select('kind', types, viewState.kind, 'Event type'),
+    `<div class="listSummary"><span role="status">${list.length.toLocaleString()} event${list.length === 1 ? '' : 's'}</span><span>“c.” means approximately</span></div>
+    <div class="chronicle">${block || empty('No events match these filters.')}</div>`,
   );
-  for (let key of ['era', 'kind'])
+  for (const key of ['era', 'kind'])
     $('#' + key).onchange = (e) => {
       viewState[key] = e.target.value;
-      timeline();
+      refreshView(timeline, key);
     };
 }
+// Regional centers, with optional label positions to separate neighboring pins.
+// The short leaders run from the region to the count, never to an individual address.
 const markers = {
+  Washington: [-120.6, 47.4],
   Texas: [-99, 31.4],
+  Arkansas: [-92.5, 34.9, -94.5, 35.6],
+  Georgia: [-83.5, 32.6, -85.5, 31.4],
+  Tennessee: [-86, 35.9, -88.1, 36],
+  Florida: [-81.8, 27.6, -81.4, 26.8],
+  Virginia: [-78.6, 37.6, -78.3, 38.4],
+  'West Virginia': [-80.6, 38.6, -84.1, 40.1],
+  'North Carolina': [-79.4, 35.4, -72.4, 34.6],
+  'South Carolina': [-80.7, 33.7, -78.6, 33.5],
+  Pennsylvania: [-77.7, 40.9, -78, 43.1],
+  Maryland: [-76.7, 39, -71, 39],
+  Massachusetts: [-71.7, 42.2, -67.6, 42.9],
+  'New Hampshire': [-71.6, 43.9, -72.3, 46.7],
   France: [2.3, 46.6],
-  Georgia: [-83.5, 32.6],
-  Tennessee: [-86, 35.9],
-  Florida: [-81.8, 27.6],
-  Virginia: [-78.6, 37.6],
-  'North Carolina': [-77.8, 35.4],
-  'South Carolina': [-80.7, 33.7],
-  Massachusetts: [-71.3, 42.2],
-  'New Hampshire': [-71.6, 43.9],
   England: [-1.5, 52.6],
   Scotland: [-4.2, 56.4],
-  Ireland: [-6, 54.5],
+  Ireland: [-7, 53.6],
   Ghana: [-1.2, 7.9],
   Sudan: [30.1, 15.8],
   Ethiopia: [39.9, 9.1],
 };
 const zones = [
-  ['United States', -104, 49, 41, 26],
+  ['United States', -126, 51, 62, 28],
   ['Europe', -14, 60, 26, 16],
   ['Africa', -22, 32, 82, 42],
 ];
 function zonesFor(region) {
+  if (!Object.hasOwn(markers, region)) return -1;
   return ['Scotland', 'England', 'Ireland', 'France'].includes(region)
     ? 1
     : ['Ethiopia', 'Ghana', 'Sudan'].includes(region)
@@ -187,19 +219,45 @@ function zonesFor(region) {
       : 0;
 }
 function regionMap(groups) {
-  const current = zonesFor(viewState.region),
-    [label, x, y, w, h] = zones[current];
-  let pins = groups
-    .filter(([r]) => zonesFor(r) === current && markers[r])
-    .map(([r, list]) => {
-      let [a, b] = markers[r],
-        qty = unique(list.map((e) => e.p)).length;
-      return `<button class="pin" data-region="${r}" title="${r} · ${qty} people" aria-label="${r}, ${qty} people" aria-pressed="${viewState.region === r}" style="left:${(100 * (a - x)) / w}%;top:${(100 * (y - b)) / h}%">${qty}</button>`;
+  const current = zonesFor(viewState.region);
+  const tabs = zones
+    .map(([lab], j) => {
+      const entry = groups.find(([r]) => zonesFor(r) === j);
+      return `<button ${entry ? `data-zone="${safe(entry[0])}"` : 'disabled'} aria-pressed="${j === current}">${lab}</button>`;
     })
     .join('');
-  return `<div class="atlas"><div class="zoneNav">${zones.map(([lab], j) => `<button data-zone="${j}" ${groups.some(([r]) => zonesFor(r) === j) ? '' : 'disabled'} aria-pressed="${j === current}">${lab}</button>`).join('')}</div>
- <div class="map"><svg aria-label="Map of ${label}" role="img" viewBox="${x * 100} ${-y * 100} ${w * 100} ${h * 100}" preserveAspectRatio="none"><path fill-rule="evenodd" d="${coasts[0]}"/>${!current ? '<path d="' + coasts[1] + '"/>' : ''}</svg>${pins}</div>
- <small>${icon('MapPin', 15)} Markers show regional totals. Select a region to see individual places.</small></div>`;
+  let map = '<p class="unmapped">The record gives no region for this place.</p>';
+  if (current >= 0) {
+    const [label, x, y, w, h] = zones[current];
+    let pins = '',
+      leaders = '';
+    for (const [r, list] of groups) {
+      if (zonesFor(r) !== current) continue;
+      const [a, b, u = a, v = b] = markers[r];
+      const qty = unique(list.map((e) => e.p)).length;
+      const [wideX, wideY] = [a + (u - a) * 0.55, b + (v - b) * 0.55];
+      if (a !== u || b !== v) {
+        const leader = (toX, toY, cls) =>
+          `<line class="${cls}" x1="${a * 100}" y1="${-b * 100}" x2="${toX * 100}" y2="${-toY * 100}"/>`;
+        leaders +=
+          leader(u, v, 'smallLeader') +
+          leader(wideX, wideY, 'wideLeader') +
+          `<circle class="origin" cx="${a * 100}" cy="${-b * 100}" r="21"/>`;
+      }
+      const desc = safe(r + ', ' + peopleCount(qty));
+      pins += `<button class="pin" data-region="${safe(r)}" title="${desc}" aria-label="${desc}" aria-pressed="${viewState.region === r}" style="--pinX:${(100 * (u - x)) / w}%;--pinY:${(100 * (y - v)) / h}%;--wideX:${(100 * (wideX - x)) / w}%;--wideY:${(100 * (y - wideY)) / h}%">${qty}</button>`;
+    }
+    map = `<div class="map"><svg aria-label="Map of ${label}" role="img" viewBox="${x * 100} ${-y * 100} ${w * 100} ${h * 100}" preserveAspectRatio="none"><path fill-rule="evenodd" d="${coasts[0]}"/>${!current ? '<path d="' + coasts[1] + '"/>' : ''}${leaders}</svg>${pins}</div>`;
+  }
+  const choices = groups
+    .map(([r, list]) => {
+      const qty = unique(list.map((e) => e.p)).length;
+      return `<option value="${safe(r)}" ${r === viewState.region ? 'selected' : ''}>${safe(r)} (${qty})</option>`;
+    })
+    .join('');
+  return `<div class="atlas"><div class="zoneNav">${tabs}</div>${map}
+    <div class="regionPicker"><label for="region">Region</label>
+    <div class="select"><select id="region">${choices}</select>${icon('ChevronDown', 16)}</div></div></div>`;
 }
 function places() {
   const events = eventsList().filter(
@@ -219,22 +277,17 @@ function places() {
   const groups = [...areas].sort((a, b) => count(b[1]) - count(a[1]) || a[0].localeCompare(b[0]));
   if (!areas.has(viewState.region)) viewState.region = groups[0]?.[0] || '';
   let region = viewState.region;
-  const options = select(
-    'placeKind',
-    ['All places', 'Birthplaces', 'Life & work'],
-    viewState.placeKind,
-    'Type of place',
-  );
+  const options = select('placeKind', placeKinds, viewState.placeKind, 'Type of place');
   let content = '';
   if (region) {
     const list = areas.get(region),
       locales = unique(list.map((e) => e.place)).sort();
-    content = `<div class="geo"><section>${regionMap(groups)}<div class="regions">${groups.map(([r, l]) => `<button data-region="${safe(r)}" aria-pressed="${region === r}">${safe(r)} <span>${count(l)}</span></button>`).join('')}</div></section>
-  <section class="box placesList"><div class="spread"><h2>${safe(region)}</h2><small>${count(list)} ${count(list) === 1 ? 'person' : 'people'}</small></div>
+    content = `<div class="geo"><section>${regionMap(groups)}</section>
+  <section class="box placesList"><div class="spread"><h2 tabindex="-1">${safe(region)}</h2><small>${peopleCount(count(list))}</small></div>
   ${locales
     .map(
       (loc) =>
-        `<h4>${safe(loc)}</h4>` +
+        `<h3>${safe(loc)}</h3>` +
         unique(list.filter((e) => e.place === loc).map((e) => e.p))
           .sort(byName)
           .map((p) =>
@@ -251,15 +304,32 @@ function places() {
     .join('')}</section></div>`;
   }
   layout(
-    'Family places',
-    'Explore birthplaces, homes, and places of work. A census shows where someone lived at a particular time. The records rarely establish where they spent most of their life.',
-    `<div class="listTools">${options}<small>${count(events)} people with matching place records</small></div>` +
-      (content || empty('No place records in this selection.')),
+    'Places',
+    options,
+    `<div class="listSummary"><span>${peopleCount(count(events))} with place records</span><span>Map counts show people per region</span></div>` +
+      (content || empty('No places match these filters.')),
   );
   $('#placeKind').onchange = (e) => {
     viewState.placeKind = e.target.value;
-    places();
+    refreshView(places, 'placeKind');
   };
+  if ($('#region')) $('#region').onchange = (e) => chooseRegion(e.target.value, 'region');
+}
+function chooseRegion(region, action) {
+  viewState.region = region;
+  places();
+  syncFilters();
+  if (innerWidth < 800 && action !== 'zone') {
+    $('.placesList h2').focus({ preventScroll: true });
+    $('.placesList').scrollIntoView({ block: 'start' });
+  } else {
+    const selector = {
+      region: '#region',
+      zone: '[data-zone][aria-pressed=true]',
+      pin: '.pin[aria-pressed=true]',
+    };
+    $(selector[action])?.focus({ preventScroll: true });
+  }
 }
 function statistics() {
   const { highlights, familyCounts } = archive;
@@ -281,15 +351,15 @@ function statistics() {
   const bars = top
     .map(
       ([name, c]) =>
-        `<button data-surname="${safe(name)}"><span>${safe(name)}</span><i><em style="width:${(c / top[0][1]) * 100}%"></em></i><b>${c}</b></button>`,
+        `<button data-surname="${safe(name)}"><span>${safe(name)}</span><i><em style="width:${(c / top[0][1]) * 100}%"></em></i><b>${c}</b>${icon('ChevronRight', 15)}</button>`,
     )
     .join('');
   layout(
-    'Family statistics',
-    'Counts follow your branch and evidence filters. Each person counts once, even when several lines lead to them.',
+    'Statistics',
+    '<small>Each person counts once, even on multiple branches.</small>',
     `<section class="totals">${cards.map(([num, label]) => `<div><strong>${num.toLocaleString()}</strong><span>${label}</span></div>`).join('')}</section>
  <div class="duo">
- <section class="box"><h2>Longest recorded lives</h2><small>Ranked by days lived for the ${ranked.length} people with complete birth and death dates.</small>
+ <section class="box"><h2>Longest recorded lives</h2><small>Ranked by days lived for ${peopleCount(ranked.length)} with full dates.</small>
  ${
    ranked
      .slice(0, 5)
@@ -299,10 +369,10 @@ function statistics() {
      )
      .join('') || '<p>No complete date pairs in this selection.</p>'
  }</section>
- <section class="box"><h2>Most common surnames</h2><small>Select a name to explore the directory.</small><div class="bars">${bars || 'No recorded surnames.'}</div></section>
+ <section class="box"><h2>Most common surnames</h2><small>Select a surname to see who shares it.</small><div class="bars">${bars || 'No recorded surnames.'}</div></section>
  ${
    largest.length
-     ? `<section class="box"><h2>Most recorded children</h2><small>Selected counts from family histories, wills and censuses. The tree follows direct ancestors, so other families may have been larger.</small>
+     ? `<section class="box"><h2>Most recorded children</h2><small>Counts come from family histories, wills and censuses. Some families may have been larger.</small>
  ${largest
    .filter((a) => a[1] === largest[0][1])
    .map(
@@ -314,7 +384,7 @@ function statistics() {
  }
  ${
    supported.length
-     ? `<section class="box"><h2>Furthest supported generation</h2><small>${gen(oldest)} · ${oldest} generations back in this selection</small>${supported
+     ? `<section class="box"><h2>Earliest supported generation</h2><small>${gen(oldest)}</small>${supported
          .filter((p) => p.level === oldest)
          .map((p) => row(p))
          .join('')}</section>`
@@ -326,15 +396,7 @@ function statistics() {
 }
 function viewAction(act, b) {
   let { region, zone, surname } = b.dataset;
-  if (region || zone) {
-    const pick =
-      region || $$('.regions button').find((btn) => zonesFor(btn.dataset.region) === +zone)?.dataset.region;
-    if (pick) {
-      viewState.region = pick;
-      places();
-      if (innerWidth < 800 && region) $('.placesList').scrollIntoView({ block: 'start' });
-    }
-  }
+  if (region || zone) chooseRegion(region || zone, region ? 'pin' : 'zone');
   if (surname) {
     viewState.exact = surname;
     viewState.query = surname;

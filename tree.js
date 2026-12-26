@@ -12,14 +12,20 @@ const STEP = 186,
   WIDTH = 168,
   HEIGHT = 108,
   DY = 175;
-let mobile = false;
+// Frame the opening rows independently of the wider generations above them.
+function layoutBand() {
+  if (innerWidth < 600) return 'phone';
+  if (innerWidth < 1200 || innerHeight < 715) return 'tablet';
+  return 'wide';
+}
+let band;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const box = (x, y, w, h) => ({ x, y, w, h });
 function buildNodes() {
   // Lay out occurrences, not people. Shared ancestors appear along each of their paths.
   nodes = [];
   edges = [];
-  mobile = innerWidth < 600;
+  band = layoutBand();
   const rows = [];
   function walk(i, depth, child, skips, g, order) {
     const p = P[i];
@@ -71,27 +77,38 @@ function buildNodes() {
       }
   }
   // Center the newest rows below the visible parent pairs.
-  if (state.active.size === 4 || state.sure) {
+  if (state.active.size === all.length || state.sure) {
     for (let d = 2; d >= 0; d--)
       for (const n of rows[d] || []) {
         if (n.up.length) n.x = (n.up[0].x + n.up.at(-1).x) / 2;
       }
   }
   if (!nodes.length) return;
-  // Four portrait cards fit the phone width. The next two rows have full-width cards.
+  // Give the four grandparents equal space. Only phones need narrow cards.
   if (
-    mobile &&
+    band !== 'wide' &&
     state.side === 'Both sides' &&
     rows[2]?.length === 4 &&
     rows[1]?.length === 2 &&
     rows[0]?.length === 1
   ) {
+    const step = band === 'phone' ? 99 : STEP;
     rows[2].forEach((n, j) => {
-      n.x = (j - 1.5) * 99;
-      n.narrow = true;
+      n.x = (j - 1.5) * step;
+      n.narrow = band === 'phone';
     });
-    rows[1].forEach((n, j) => (n.x = (j - 0.5) * 198));
+    rows[1].forEach((n, j) => (n.x = (j - 0.5) * 2 * step));
     rows[0][0].x = 0;
+  }
+  if (
+    band === 'phone' &&
+    state.side !== 'Both sides' &&
+    rows[2]?.length === 2 &&
+    rows[1]?.length === 1 &&
+    rows[0]?.length === 1
+  ) {
+    rows[2].forEach((n, j) => (n.x = (j - 0.5) * STEP));
+    rows[1][0].x = rows[0][0].x = 0;
   }
   bounds = extent(nodes);
   for (const n of nodes) {
@@ -123,16 +140,16 @@ function extent(list) {
     y = Math.min(...ys) - HEIGHT / 2;
   return box(x, y, Math.max(...xs) + WIDTH / 2 - x, Math.max(...ys) + HEIGHT / 2 - y);
 }
-function drawTree(reset) {
+function drawTree() {
   treeCleanup();
   buildNodes();
   highlight = 0;
   $('#page').innerHTML =
-    `<div id="chart" tabindex="0" aria-label="Family tree. Drag to pan, pinch or scroll to zoom, select a name for details.">
+    `<div id="chart" role="group" tabindex="-1" aria-label="Family tree. Drag to pan, pinch or scroll to zoom, select a name for details.">
  <div class="landscape"></div><div id="world"></div></div>
  <div class="treeFoot">
- <div class="legend glass"><button data-act="filter" title="How evidence works">Evidence ${icon('Info', 15)}</button>${filters()}</div>
- <div class="zoom glass">${btn('home', 'House', 'Recent generations (Home)')}${btn('fit', 'Scan', 'Fit entire tree (F)')}<em></em>${btn('minus', 'Minus', 'Zoom out (−)')}<button data-act="actual" title="Zoom to 100%" id="scale">100%</button>${btn('plus', 'Plus', 'Zoom in (+)')}</div></div>
+ <div class="legend glass" role="group" aria-label="Relationship evidence"><button data-act="filter" title="How evidence works">Evidence ${icon('Info', 15)}</button>${filters()}</div>
+ <div class="zoom glass" role="group" aria-label="Tree controls">${btn('home', 'House', 'Recent generations (Home)')}${btn('fit', 'Scan', 'Fit entire tree (F)')}<em></em>${btn('minus', 'Minus', 'Zoom out (−)')}<button data-act="actual" title="Zoom to 100%" id="scale">100%</button>${btn('plus', 'Plus', 'Zoom in (+)')}</div></div>
  <div id="guidepost"></div>`;
   chart = $('#chart');
   world = $('#world');
@@ -145,26 +162,33 @@ function drawTree(reset) {
     `<svg id="wires" width="1" height="1" aria-hidden="true">${edges.map((e) => `<g>${e.paths}</g>`).join('')}</svg>` +
     nodes
       .map((n) => {
-        let p = n.p;
+        const p = n.p;
+        const dates = p.years || (p.private ? 'Dates private' : 'Dates unknown');
         return `<div class="node ${n.g}${n.narrow ? ' narrow' : ''}" style="left:${n.x}px;top:${n.y}px">
-  <button tabindex="-1" class="card" data-person="${p.id}" aria-label="${safe(p.name)}, ${grades[n.g][0]}, ${safe(p.years)}" title="${safe(p.name)} · ${grades[n.g][0]}${p.routes.length > 1 ? ' · Multiple paths' : ''}">
-  ${stamp(p, n.g)}<strong>${safe(p.name)}</strong><span class="years">${safe(p.years || (p.private ? 'Family record' : 'Dates unknown'))}</span>
+  <button tabindex="-1" class="card" data-person="${p.id}" title="${safe(p.name)} · ${grades[n.g][0]}${p.routes.length > 1 ? ' · Multiple paths' : ''}">
+  ${stamp(p, n.g)}<strong>${safe(p.name)}</strong><span class="years">${safe(dates)}</span><span class="visuallyHidden">${grades[n.g][0]}</span>
   ${p.routes.length > 1 ? '<i>' + icon('GitFork', 13) + '</i>' : ''}</button>
-  ${n.up.length ? `<button tabindex="-1" data-up="${n.index}" class="climb" title="Follow the parents of ${safe(p.name)}" aria-label="See earlier generations">${icon('ChevronUp', 17)}</button>` : ''}</div>`;
+  ${n.up.length ? `<button tabindex="-1" data-up="${n.index}" class="climb" title="Follow the parents of ${safe(p.name)}" aria-label="See parents of ${safe(p.name)}">${icon('ChevronUp', 17)}</button>` : ''}</div>`;
       })
       .join('');
-  $$('.node').forEach((el, i) => (nodes[i].el = el));
+  $$('.node').forEach((el, i) => {
+    Object.assign(nodes[i], { el, card: el.querySelector('.card'), climbButton: el.querySelector('.climb') });
+  });
   $$('#wires g').forEach((el, i) => (edges[i].el = el));
   camera = { x: 0, y: 0, z: 1 };
   homeTree();
   const detach = gestures();
   let rebuild;
   observer = new ResizeObserver(() => {
-    if (innerWidth < 600 !== mobile) {
+    if (layoutBand() !== band) {
       // Rebuild outside the resize callback and keep the open profile in view on rotation.
+      cancelAnimationFrame(rebuild);
       rebuild = requestAnimationFrame(() => {
+        const target = state.id || state.trace || highlight;
+        const fit = camera.fit;
         drawTree();
-        if (state.id) locate(state.id, true);
+        if (target) locate(target, !!state.id);
+        else if (fit) fitTree();
       });
       return;
     }
@@ -184,9 +208,9 @@ function frame(list, full = false) {
   const b = extent(list),
     w = chart.clientWidth,
     h = chart.clientHeight;
-  const top = full ? 82 : h < 370 ? 65 : 128,
-    bottom = h < 370 ? 55 : w < 620 ? 82 : 90;
-  const z = Math.max(0.025, Math.min((w - (w < 600 ? 18 : 54)) / b.w, (h - top - bottom) / b.h, 1.13));
+  const top = full ? 82 : h < 390 ? 96 : 126,
+    bottom = $('.treeFoot').offsetHeight + (h < 390 ? 8 : w <= 860 ? 26 : 38);
+  const z = Math.max(0.025, Math.min((w - (w < 600 ? 18 : 44)) / b.w, (h - top - bottom) / b.h, 1.13));
   camera = { x: w / 2 - (b.x + b.w / 2) * z, y: (h + top - bottom) / 2 - (b.y + b.h / 2) * z, z };
   paint();
 }
@@ -196,23 +220,29 @@ function homeTree() {
   const w = chart.clientWidth,
     h = chart.clientHeight,
     first = Math.min(...nodes.map((n) => n.depth));
-  let depth =
+  const depth =
     first +
-    (h < 390 ? 1 : w < 600 ? 2 : w < 1030 || h < 645 ? 2 : 3) +
+    (h < 470 ? 1 : band === 'wide' ? 3 : 2) +
     (state.side !== 'Both sides' && first === 0 && h > 740 && w >= 600 ? 1 : 0);
-  let list = nodes.filter((n) => n.depth <= depth);
-  // At narrow widths start with four grandparents and allow horizontal travel.
+  const list = nodes.filter((n) => n.depth <= depth);
+  // Allow room for both floating toolbars on narrow screens.
   if (w < 600 && list.some((n) => n.narrow)) {
-    const z = clamp(Math.min((w - 12) / 387, (h - 196) / 458), 0.6, 1.18);
-    camera = { x: w / 2, y: (h + 52) / 2 + DY * z, z };
-  } else if (w < 600 && list.length > 3 && extent(list).w > 430) {
-    const root = nodes.find((n) => n.p.id === 1) || list[0];
-    const z = clamp((w - 28) / (STEP + WIDTH), 0.7, 1);
-    camera = { x: w / 2 - root.x * z, y: h - 100 - (root.y + HEIGHT / 2) * z, z };
-    paint();
-  } else if (extent(list).w > Math.max(w * 1.6, 1400)) {
-    locate(list[0].p.id, false);
-    return;
+    const bottom = $('.treeFoot').offsetHeight + 22;
+    const top = 114;
+    const z = clamp(Math.min((w - 14) / 387, (h - top - bottom) / 458), 0.55, 1.13);
+    camera = { x: w / 2, y: (h + top - bottom) / 2 + DY * z, z };
+  } else if (extent(list).w > w * 1.35) {
+    // A grade filter can leave widely separated matches with no shared visible child.
+    // Frame the fullest readable group instead of centering a gap or half a card.
+    const ordered = [...list].sort((a, b) => a.x - b.x);
+    const span = (w - (w < 600 ? 18 : 44)) / 0.82 - WIDTH;
+    let best = [],
+      end = 0;
+    for (const [start, n] of ordered.entries()) {
+      while (end < ordered.length && ordered[end].x - n.x <= span) end++;
+      if (end - start > best.length) best = ordered.slice(start, end);
+    }
+    frame(best);
   } else frame(list);
   camera.home = true;
   camera.depth = depth;
@@ -254,7 +284,8 @@ function paint() {
   world.style.transform = `translate3d(${x}px,${y}px,0) scale(${z})`;
   const w = chart.clientWidth,
     h = chart.clientHeight;
-  const top = w < 620 ? 67 : 69;
+  const top = $('#toolbar').offsetHeight;
+  const bottom = $('.treeFoot').offsetTop;
   world.className = z < 0.245 ? 'micro' : z < 0.57 ? 'compact' : '';
   for (const n of nodes) {
     const X = x + z * n.x,
@@ -270,22 +301,33 @@ function paint() {
       n.up.length &&
       z > 0.38 &&
       (camera.home
-        ? n.depth === camera.depth
+        ? n.up.every((u) => u.depth > camera.depth)
         : n.up.every((u) => u.y * z + y < top || Math.abs(u.x * z + x - w / 2) > w / 2 + 70 * z));
     if (shown) {
       n.el.classList.toggle('featured', n.p.id === highlight);
       n.el.classList.toggle('earlier', !!n.climb);
+      // Tab through readable cards only. Fitting the full tree can show hundreds of dots.
+      const inView =
+        z >= 0.55 &&
+        X >= (n.narrow ? 45 : WIDTH / 2) * z &&
+        X <= w - (n.narrow ? 45 : WIDTH / 2) * z &&
+        Y >= top + (HEIGHT * z) / 2 &&
+        Y <= bottom - (HEIGHT * z) / 2;
+      n.card.tabIndex = inView ? 0 : -1;
+      if (n.climbButton) n.climbButton.tabIndex = inView && n.climb ? 0 : -1;
     }
   }
   for (const e of edges)
     e.el.style.display = (
       camera.home
-        ? e.n.depth >= camera.depth
+        ? e.n.up.every((u) => u.depth > camera.depth)
         : e.n.climb && !e.n.el.hidden && e.n.up.every((u) => u.y * z + y + (HEIGHT * z) / 2 <= top)
     )
       ? 'none'
       : '';
-  $('#scale').textContent = Math.round(z * 100) + '%';
+  const scale = $('#scale');
+  scale.textContent = Math.round(z * 100) + '%';
+  scale.setAttribute('aria-label', scale.textContent + ', reset zoom to 100%');
   let showMini = !state.trace && !camera.home && z > 0.2 && !camera.fit && w > 840 && h > 540;
   const guide = $('#guidepost');
   if (showMini) {
@@ -293,6 +335,7 @@ function paint() {
       guide.innerHTML =
         '<button aria-label="Move across the family tree" title="Select a region to move there" class="mini glass"><canvas width="360" height="160"></canvas></button>';
       guide.firstChild.onclick = (e) => {
+        if (!e.detail) return fitTree();
         let r = guide.firstChild.getBoundingClientRect();
         camera.x = w / 2 - (bounds.x + (bounds.w * (e.clientX - r.left)) / r.width) * z;
         camera.y = h / 2 - (bounds.y + (bounds.h * (e.clientY - r.top)) / r.height) * z;
@@ -376,7 +419,7 @@ function gestures() {
   chart.addEventListener(
     'click',
     (e) => {
-      if (drag) {
+      if (drag && e.detail) {
         e.preventDefault();
         e.stopPropagation();
         drag = false;
@@ -393,6 +436,7 @@ function gestures() {
           };
         }
         paint();
+        if (!e.detail) n.card.focus({ preventScroll: true });
       } else if (!e.target.closest('button')) {
         highlight = 0;
         paint();

@@ -1,5 +1,6 @@
 'use strict';
-const sourceState = { q: '', type: 'All sources' };
+const sourceBatch = 40;
+const sourceState = { q: '', type: 'All sources', limit: sourceBatch };
 const storySources = {
   333: 'R61 R62 R47 R18 R63',
   166: 'R47 R18 R49 R51 R69 R71',
@@ -73,28 +74,34 @@ function bibliography() {
   if (!options.includes(sourceState.type)) sourceState.type = options[0];
   layout(
     'Sources',
-    'Look up a record by person, title, website or citation code. Open the record to check it, or select a name to see the relationship it helps explain.',
-    `<div class="listTools"><label>${icon('Search')}<input type="search" aria-label="Search sources" id="sourceQ" placeholder="Name, title or code" value="${safe(sourceState.q)}"></label>${select('sourceType', options, sourceState.type, 'Source type')}</div>
- <details class="method"><summary>${icon('Info')} How to verify a family link</summary>
- <p>Start with the two profiles on either end of a relationship. Look for records naming both people and check dates, places and other relatives. A census can establish a shared household without proving parentage.</p>
- <p>A code beside a fact opens a related record. “Profile sources” opens the broader reading list when the research does not identify a source for that single fact. Some links lead to transcriptions, indexes, search forms or published trees. Use these to locate the original record when available. Some archives require a login or subscription.</p>
- <p>Family testimony is identified separately on profiles. It has no public record link. Names can recur and sources can disagree. The evidence rating is for the relationship, not every biographical detail.</p></details>
- <div id="sourceList"></div>`,
+    searchField(
+      'sourceQ',
+      sourceState.q,
+      'Search by name, title, website or code',
+      'Name, title, site or code',
+    ) + select('sourceType', options, sourceState.type, 'Source type'),
+    `<div class="listSummary"><span class="resultsCount" role="status"></span>
+    <details class="method"><summary>${icon('Info', 16)} How to check a relationship</summary>
+      <p>Compare both profiles. Look for a record naming both people, then check dates, places and relatives. A shared household in a census doesn’t establish parentage.</p>
+      <p>A citation code opens the record for a fact. “Profile sources” lists records for the whole person. Indexes, transcriptions and family trees can help you find originals. Some archives require an account.</p>
+      <p>Evidence tags describe relationships. Individual facts can still be uncertain. Family testimony may have no public link.</p>
+    </details></div>
+    <div id="sourceList"></div>`,
   );
-  let limit = 40;
   function fill() {
+    const q = sourceState.q.trim().toLowerCase();
+    const terms = normalize(q).split(/\s+/);
     let list = index.filter(
       (a) =>
         (sourceState.type === 'All sources' || a.type === sourceState.type) &&
-        (a.id.toLowerCase() === sourceState.q.trim().toLowerCase() ||
-          normalize(sourceState.q)
-            .split(/\s+/)
-            .every((t) => a.search.includes(t))),
+        terms.every((t) => a.search.includes(t)),
     );
-    let exact = list.find((x) => x.id.toLowerCase() === sourceState.q.trim().toLowerCase());
+    const exact = list.find((x) => x.id.toLowerCase() === q);
     if (exact) list = [exact];
+    $('#page .resultsCount').textContent =
+      `${list.length.toLocaleString()} citation${list.length === 1 ? '' : 's'}`;
+    const { limit } = sourceState;
     $('#sourceList').innerHTML =
-      `<div class="eyebrow">${list.length.toLocaleString()} citation${list.length === 1 ? '' : 's'}</div>` +
       list
         .slice(0, limit)
         .map(
@@ -102,23 +109,29 @@ function bibliography() {
             `<article class="sources">${primaryLink(id)}<div class="sourceNames"><small>${type}</small>${refs[id].map((p) => `<button data-person="${p.id}">${safe(p.name)}</button>`).join('')}</div></article>`,
         )
         .join('') +
-      (limit < list.length ? '<button class="controls" data-act="more">Show more sources</button>' : '') +
-      (!list.length ? empty('No source citations match. Try another name or record type.') : '');
+      (limit < list.length
+        ? `<button class="controls" data-act="more">Show ${Math.min(sourceBatch, list.length - limit)} more sources</button>`
+        : '') +
+      (!list.length ? empty('No sources match these filters.') : '');
     const more = $('[data-act=more]');
     if (more)
       more.onclick = () => {
-        limit += 60;
+        sourceState.limit += sourceBatch;
+        syncFilters();
         fill();
+        $$('#sourceList article')[limit]?.querySelector('a').focus({ preventScroll: true });
       };
   }
   $('#sourceQ').oninput = (e) => {
     sourceState.q = e.target.value;
-    limit = 40;
+    sourceState.limit = sourceBatch;
+    syncFilters();
     fill();
   };
   $('#sourceType').onchange = (e) => {
     sourceState.type = e.target.value;
-    limit = 40;
+    sourceState.limit = sourceBatch;
+    syncFilters();
     fill();
   };
   fill();

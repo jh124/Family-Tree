@@ -71,13 +71,19 @@ const familyAccess = (() => {
     remembered = saved;
     archive = data;
     const app = document.createElement('script');
-    app.src = './app.js?access=6';
+    app.src = './app.js?access=7';
     app.onload = () => {
       gate.remove();
       if (!saved) toast('Browser storage unavailable. Enter the password again next visit.');
     };
     app.onerror = () => {
-      message.textContent = 'Could not load the tree. Refresh to try again.';
+      message.textContent = 'The tree couldn’t load. Refresh the page to try again.';
+      submit.textContent = 'Refresh page';
+      submit.disabled = false;
+      form.onsubmit = (event) => {
+        event.preventDefault();
+        location.reload();
+      };
     };
     document.head.append(app);
   }
@@ -104,7 +110,7 @@ const familyAccess = (() => {
     } catch (err) {
       ready(
         err.name === 'OperationError'
-          ? 'Incorrect password. Please try again.'
+          ? 'Incorrect password. Try again.'
           : 'Unable to open the archive. Please reload this page.',
       );
       input.focus();
@@ -155,7 +161,11 @@ const familyAccess = (() => {
   let remembered = false;
   async function start() {
     if (!window.crypto?.subtle || typeof familyVault === 'undefined') {
-      message.textContent = 'Open the site over HTTPS and reload to access the archive.';
+      message.textContent =
+        typeof familyVault === 'undefined'
+          ? 'The family records couldn’t load. Refresh the page to try again.'
+          : 'Open the site over HTTPS to view the tree.';
+      submit.textContent = 'Tree unavailable';
       return;
     }
     reveal.onclick = () => showPassword(input.type === 'password');

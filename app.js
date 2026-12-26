@@ -20,13 +20,10 @@ const links = {
   sources: ['Sources', 'BookOpen'],
 };
 const grades = {
-  supported: ['Supported', 'Documents or several matching sources support this relationship.'],
-  family: ['Family', 'The family supplied this relationship directly.'],
-  probable: ['Probable', 'Several clues agree, but an independent check is still needed.'],
-  published: [
-    'Published',
-    'A family history or published pedigree reports the relationship. Its evidence needs review.',
-  ],
+  supported: ['Supported', 'Records support this relationship.'],
+  family: ['Family', 'A relative reported this relationship.'],
+  probable: ['Probable', 'Clues agree, but the link needs confirmation.'],
+  published: ['Published', 'A published genealogy reports this link. Its sources need review.'],
 };
 const all = Object.keys(grades),
   P = Object.fromEntries(archive.people.map((p) => [p.id, p]));
@@ -43,7 +40,7 @@ const pretty = (x) =>
 const year = (s) => +(s?.match(/\d{4}/)?.[0] || 0);
 const short = (s) => pretty(s).replace(/^([0-9]+ )?([A-Z][a-z]{2}) /, '');
 const initial = (p) => p.name[0] + (p.surname[0] || '');
-const stamp = (p, g = p.grade) => `<span class="stamp ${g}">${safe(initial(p))}</span>`;
+const stamp = (p, g = p.grade) => `<span aria-hidden="true" class="stamp ${g}">${safe(initial(p))}</span>`;
 const badge = (g) => `<span class="badge ${g}"><b></b>${grades[g][0]}</span>`;
 const gen = (n) =>
   n === 0
@@ -55,7 +52,6 @@ const gen = (n) =>
         : n === 3
           ? 'Great-grandparents'
           : n - 2 + '× great-grandparents';
-const distinct = (a, key) => [...new Map(a.map((d) => [key(d), d])).values()];
 const normalize = (t) =>
   t
     .toLowerCase()
@@ -123,15 +119,23 @@ function recompute() {
   visible = eligible.filter((p) => allowed(p) && traced(p));
 }
 function filters() {
-  return `<div class="gradeList">${all.map((g) => `<button data-grade="${g}" class="${g}" aria-pressed="${state.active.has(g)}" title="${grades[g][1]}"><b>${icon('Check', 11)}</b>${grades[g][0]} <span>${eligible.filter((p) => p.grade === g).length}</span></button>`).join('')}</div>`;
+  return `<div class="gradeList">${all.map((g) => `<button data-grade="${g}" class="${g}" aria-pressed="${state.active.has(g)}" ${lastGrade(g)}><b>${icon('Check', 11)}</b>${grades[g][0]} <span>${eligible.filter((p) => p.grade === g).length}</span></button>`).join('')}</div>`;
 }
 function toggle(g) {
-  if (state.sure && state.active.has(g)) state.sure = false;
   if (state.active.has(g)) {
-    if (state.active.size === 1) return toast('Keep one evidence type selected.');
+    if (state.active.size === 1) return false;
     state.active.delete(g);
   } else state.active.add(g);
-  if (g === 'published' || g === 'probable') state.sure = false;
+  state.sure = false;
+  return true;
+}
+function lastGrade(g) {
+  return state.active.size === 1 && state.active.has(g)
+    ? 'aria-disabled="true" title="Keep at least one evidence type selected"'
+    : `title="${safe(grades[g][1])}"`;
+}
+function peopleCount(n) {
+  return `${n.toLocaleString()} ${n === 1 ? 'person' : 'people'}`;
 }
 function toolbar() {
   $('#sides').innerHTML = state.trace
@@ -139,12 +143,19 @@ function toolbar() {
     : ['Both sides', 'Harper', 'Foster']
         .map((s) => `<button data-side="${s}" aria-pressed="${state.side === s}">${s}</button>`)
         .join('');
-  let levels = unique(
+  const levels = unique(
     visible.flatMap((p) => p.routes.filter((r) => !state.sure || r.valid).map((r) => r.route.length)),
   ).length;
-  $('#status').innerHTML =
-    `<span id="counts">${visible.length} ${visible.length === 1 ? 'person' : 'people'} <i>·</i> ${levels} generation${levels === 1 ? '' : 's'}</span>
- <button class="controls ${state.active.size < 4 || state.sure ? 'applied' : ''}" data-act="filter">${icon('SlidersHorizontal', 16)} <span>${state.sure ? 'Supported paths' : 'Filters'}</span>${state.active.size < 4 ? ' (' + state.active.size + ')' : ''}</button>`;
+  const filtered = state.active.size < all.length || state.sure;
+  const label = state.sure
+    ? 'Supported paths only'
+    : filtered
+      ? `${state.active.size} evidence type${state.active.size === 1 ? '' : 's'} selected`
+      : 'All evidence types';
+  $('#status').innerHTML = `
+    <span id="counts">${peopleCount(visible.length)} <span>${levels} generation${levels === 1 ? '' : 's'}</span></span>
+    <button class="controls ${filtered ? 'applied' : ''}" data-act="filter" aria-label="${state.sure ? 'Supported paths' : 'Filters'}${filtered ? ' ' + state.active.size : ''}, ${label}" title="${label}">${icon('SlidersHorizontal', 16)}
+      <span>${state.sure ? 'Supported paths' : 'Filters'}</span>${filtered ? `<b>${state.active.size}</b>` : ''}</button>`;
 }
 let timer;
 function toast(msg) {
@@ -153,17 +164,89 @@ function toast(msg) {
   $('#toast').className = 'show';
   timer = setTimeout(() => ($('#toast').className = ''), 2700);
 }
+// Keep filters in the fragment. Never put free-text searches or names in a shared link.
 function routeHash(view, id) {
-  return '#' + view + (id ? '/' + id : '');
+  const params = new URLSearchParams();
+  if (state.side !== 'Both sides') params.set('side', state.side);
+  if (state.sure) params.set('paths', 'supported');
+  else if (state.active.size < all.length)
+    params.set('evidence', all.filter((g) => state.active.has(g)).join(','));
+  if (view === 'tree' && state.trace) params.set('trace', state.trace);
+  if (view === 'people') {
+    if (viewState.sort !== sorts[0]) params.set('sort', viewState.sort);
+    if (viewState.exact) {
+      const match = records.find((p) => p.surname === viewState.exact);
+      if (match) params.set('surname', match.id);
+    }
+  }
+  if (view === 'timeline') {
+    if (viewState.era !== 'All years') params.set('era', viewState.era);
+    // Some event labels contain relatives’ names. Refer to the original event instead.
+    if (viewState.kind !== 'All events') {
+      const owner = records.find((p) => p.events.some((e) => e[0] === viewState.kind));
+      if (owner) params.set('event', owner.id + '-' + owner.events.findIndex((e) => e[0] === viewState.kind));
+    }
+  }
+  if (view === 'places') {
+    if (viewState.placeKind !== placeKinds[0]) params.set('places', viewState.placeKind);
+    if (Object.hasOwn(markers, viewState.region)) params.set('region', viewState.region);
+    else if (viewState.region) {
+      const ref = eventsList().findIndex((e) => e.area === viewState.region);
+      if (ref >= 0) params.set('place', ref);
+    }
+  }
+  if (view === 'sources') {
+    if (sourceState.type !== 'All sources') params.set('type', sourceState.type);
+    if (sourceState.limit > sourceBatch) params.set('limit', sourceState.limit);
+  }
+  return '#' + view + (id ? '/' + id : '') + (params.size ? '?' + params : '');
+}
+function readFilters(view, params) {
+  clearFilters();
+  const side = params.get('side');
+  if (side === 'Harper' || side === 'Foster') state.side = side;
+  const selected = (params.get('evidence') || '').split(',').filter((g) => all.includes(g));
+  state.sure = params.get('paths') === 'supported';
+  state.active = new Set(state.sure ? ['family', 'supported'] : selected.length ? selected : all);
+  if (view === 'tree') {
+    const trace = Number(params.get('trace'));
+    if (P[trace] && allowed(P[trace])) state.trace = trace;
+  } else if (view === 'people') {
+    viewState.sort = sorts.includes(params.get('sort')) ? params.get('sort') : sorts[0];
+    const exact = P[Number(params.get('surname'))]?.surname || '';
+    if (exact || viewState.exact) viewState.query = exact;
+    viewState.exact = exact;
+  } else if (view === 'timeline') {
+    const [id, i] = (params.get('event') || '').split('-').map(Number);
+    viewState.kind = P[id]?.events[i]?.[0] || 'All events';
+    viewState.era = params.get('era') || 'All years';
+  } else if (view === 'places') {
+    viewState.placeKind = placeKinds.includes(params.get('places')) ? params.get('places') : placeKinds[0];
+    if (params.has('place')) {
+      recompute();
+      viewState.region = eventsList()[Number(params.get('place'))]?.area || '';
+    } else viewState.region = params.get('region') || '';
+  } else if (view === 'sources') {
+    sourceState.type = params.get('type') || 'All sources';
+    sourceState.limit = clamp(
+      parseInt(params.get('limit'), 10) || sourceBatch,
+      sourceBatch,
+      Object.keys(archive.sources).length,
+    );
+  }
+}
+function syncFilters() {
+  const hash = routeHash(state.view, state.id);
+  if (hash !== location.hash) history.replaceState(history.state, '', hash);
 }
 function share() {
   const { view, id } = state;
   // Even an offline copy should give relatives a link to the public archive.
-  const url = 'https://jh124.github.io/Family-Tree/' + (location.hash ? routeHash(view, id) : '');
+  const url = 'https://jh124.github.io/Family-Tree/' + routeHash(view, id);
   const target = id ? P[id].name : 'Harper & Foster · ' + links[view][0];
   modal(
     `<div class="modalHead"><h2>Share ${id ? 'profile' : 'page'}</h2>${btn('closeModal', 'X', 'Close')}</div>
-    <div class="shareTarget"><strong>${safe(target)}</strong><small>Scan with your camera or copy the link.</small></div>
+    <div class="shareTarget"><strong>${safe(target)}</strong><small>First-time visitors need the family password.</small></div>
     <div class="shareQR"></div>
     <textarea id="shareLink" aria-label="Link to share" rows="2" readonly>${safe(url)}</textarea>
     <button class="primary" data-act="copyLink" aria-live="polite">${icon('Copy')} Copy link</button>
@@ -171,6 +254,8 @@ function share() {
     'sharing',
   );
   const field = $('#shareLink');
+  if ((view === 'people' && viewState.query && !viewState.exact) || (view === 'sources' && sourceState.q))
+    $('.shareTarget small').textContent += ' Search text stays private.';
   field.onclick = () => field.select();
   // Keep the link usable even if the QR script was blocked.
   if (typeof qrcode === 'function') {
@@ -179,7 +264,7 @@ function share() {
     qr.make();
     $('.shareQR').innerHTML = qr.createSvgTag({ scalable: true, title: 'QR code for ' + target });
   } else {
-    $('.shareTarget small').textContent = 'Copy the link to share it with your family.';
+    $('.shareQR').remove();
   }
 }
 async function copyLink(button) {
@@ -214,43 +299,43 @@ function header() {
     )
     .join('');
   $('#actions').innerHTML =
-    `<button data-act="search" class="searchButton" aria-label="Search all people">${icon('Search', 18)}<span>Find a person</span><kbd>/</kbd></button>${btn('share', 'Share2', 'Share page')}${btn('info', 'CircleHelp', 'Archive guide', 'help')}${btn('lock', 'LockKeyhole', 'Lock and forget this browser')}`;
+    `<button data-act="search" class="searchButton" title="Search all people" aria-label="Find a person / search both sides">${icon('Search', 18)}<span>Find a person</span><kbd aria-hidden="true">/</kbd></button>${btn('share', 'Share2', 'Share page')}${btn('info', 'CircleHelp', 'Archive guide', 'help')}${btn('lock', 'LockKeyhole', 'Lock and forget this browser')}`;
 }
-function render(reset = true) {
+function render() {
   recompute();
   header();
   toolbar();
   document.body.dataset.view = state.view;
-  document.title = (state.id ? P[state.id].name : links[state.view][0]) + ' · Harper & Foster';
-  if (state.view === 'tree') drawTree(reset);
+  if (state.view === 'tree') drawTree();
   else {
     treeCleanup();
     renderView();
-    if (reset) window.scrollTo(0, 0);
+    window.scrollTo(0, 0);
   }
 }
 function navigate(view, id = 0, replace = false) {
+  const reset = state.view !== view || (id && !allowed(P[id])) || (state.trace && id && !traced(P[id]));
+  if (reset) state.trace = 0;
+  if (id && !allowed(P[id])) clearFilters();
   const hash = routeHash(view, id);
-  if (location.hash !== hash) history[replace ? 'replaceState' : 'pushState']({ profile: id }, '', hash);
-  route();
+  if (location.hash !== hash) {
+    const previous = id && state.view === view ? state.id : 0;
+    history[replace ? 'replaceState' : 'pushState']({ previous }, '', hash);
+  }
+  route(false, reset);
 }
-function route() {
-  let [view, key] = location.hash.slice(1).split('/');
+function route(restore = true, reset = false) {
+  const [path, query] = location.hash.slice(1).split('?');
+  let [view, key] = path.split('/');
   if (!Object.hasOwn(links, view)) view = 'tree';
-  let id = parseInt(key, 10) || 0;
-  if (!P[id]) id = 0;
-  if (key && (!id || key !== String(id))) history.replaceState({ profile: id }, '', routeHash(view, id));
-  let reset = state.view !== view || !$('#page').dataset.ready;
-  if (state.trace && (view !== 'tree' || (id && !traced(P[id])))) {
-    state.trace = 0;
-    reset = true;
-  }
-  if (id && !allowed(P[id])) {
-    clearFilters();
-    reset = true;
-  }
+  const id = P[Number(key)] ? Number(key) : 0;
+  const old = state.id;
+  const before = routeHash(state.view, 0);
+  if (restore) readFilters(view, new URLSearchParams(query));
+  if (id && !allowed(P[id])) clearFilters();
+  if (id && !traced(P[id])) state.trace = 0;
+  reset ||= state.view !== view || !$('#page').dataset.ready || before !== routeHash(view, 0);
   if ($('#modal').open) $('#modal').close();
-  let old = state.id;
   state.id = id;
   state.view = view;
   if (reset) {
@@ -259,45 +344,86 @@ function route() {
   }
   if (id) {
     if (view === 'tree') locate(id, true);
-    showPerson(P[id], old);
+    showPerson(P[id], history.state?.previous);
   } else {
     $('#panel').close();
-    $('#scrim').hidden = true;
     if (!reset && view === 'tree' && old) unfocus();
+    if (state.trace && view === 'tree') locate(state.trace, false);
     if (lastFocus?.isConnected) lastFocus.focus({ preventScroll: true });
     lastFocus = null;
   }
+  if (location.hash) syncFilters();
   document.title = (id ? P[id].name : links[view][0]) + ' · Harper & Foster';
 }
 function modal(html, mode) {
   const d = $('#modal');
+  const panel = $('#panel');
+  // Temporarily switch from profile to Share or Find without stacking dialogs.
+  if (panel.open) {
+    const origin = document.activeElement;
+    const y = panel.scrollTop;
+    panel.close();
+    d.onclose = () => {
+      d.onclose = null;
+      if (state.id && !panel.open) {
+        panel.showModal();
+        panel.scrollTop = y;
+        origin?.focus({ preventScroll: true });
+      }
+    };
+  }
   d.className = mode;
   d.innerHTML = html;
   d.setAttribute('aria-label', d.querySelector('h2')?.textContent || 'Find a person');
+  d.scrollTop = 0;
   if (!d.open) d.showModal();
+  else d.querySelector('button')?.focus({ preventScroll: true });
 }
 function filterPanel() {
   modal(
     `<div class="modalHead"><h2>Evidence filters</h2>${btn('closeModal', 'X', 'Close')}</div>
- <button class="switchRow" data-act="sure" role="switch" aria-checked="${state.sure}"><span><strong>Supported paths only</strong><small>Every link back to the youngest generation must have family or documentary support.</small></span><i></i></button>
- <h3>Individual relationships</h3><p>Colors describe the immediate link to a child. A well-supported link can sit on an uncertain branch.</p>
- ${all.map((g) => `<button data-grade="${g}" class="option ${g}" aria-pressed="${state.active.has(g)}"><b>${icon('Check', 13)}</b><span>${grades[g][0]} · ${eligible.filter((p) => p.grade === g).length}<small>${grades[g][1]}</small></span></button>`).join('')}
- <div class="spread"><button data-act="reset">Reset filters</button><button class="primary" data-act="closeModal">Show ${visible.length} people</button></div>`,
+    <button class="switchRow" data-act="sure" role="switch" aria-checked="${state.sure}"><span><strong>Supported paths only</strong><small>Every link must have records or family testimony.</small></span><i></i></button>
+    <h3>Relationship evidence</h3><p>A tag describes one link to a child. Other links on the same path may be less certain.</p>
+    ${all.map((g) => `<button data-grade="${g}" class="option ${g}" aria-pressed="${state.active.has(g)}" ${lastGrade(g)}><b>${icon('Check', 13)}</b><span>${grades[g][0]}<small>${grades[g][1]}</small></span><span class="optionCount">${eligible.filter((p) => p.grade === g).length}</span></button>`).join('')}
+    <div class="filterActions"><small role="status" id="filterHint"></small><div class="spread"><button data-act="reset">Reset filters</button><button class="primary" data-act="closeModal">Show ${peopleCount(visible.length)}</button></div></div>`,
     'options',
   );
 }
 function guide() {
   modal(
     `<div class="modalHead"><h2>Our family archive</h2>${btn('closeModal', 'X', 'Close')}</div>
- <p>The Harper and Foster lines meet at the bottom of the tree. Follow the branches upward to travel back in time.</p>
- ${archive.recent?.length ? '<h3>Recent findings</h3>' + archive.recent.slice(0,5).map(([id,title]) => row(P[id],title)).join('') : ''}
- ${archive.recent?.length > 5 ? '<details><summary>Earlier findings (' + (archive.recent.length-5) + ')</summary>' + archive.recent.slice(5).map(([id,title]) => row(P[id],title)).join('') + '</details>' : ''}
- <h3>Getting around</h3><p>Drag the canvas or use the arrow keys to move. Scroll, pinch, or use + and − to zoom. Select a name to see relatives, places and sources. Use the small chevrons to follow parents.</p>
- <p>Select Trace line on a profile to isolate its paths down the tree. Use the house to return to recent generations and the frame to fit the whole tree. The search shortcut is <kbd>/</kbd>. Select Share to scan a QR code or copy a link to this page or profile. Relatives will need the family password the first time they visit. Use the lock to forget this browser.</p>
- <h3>Reading the records</h3><p>Some relatives appear on multiple branches. Each person counts once. Generation labels count from the youngest entry. The family tree records direct ancestors, so many siblings and children are absent.</p>
- <p>Colors indicate the evidence for a relationship. A dashed line bridges relatives hidden by a filter. “c.” marks an estimated date. Two years separated by a slash reflect old calendar conventions. Some personal details are withheld for living people.</p>
- <button data-act="filter" class="controls">${icon('SlidersHorizontal')} Evidence guide & filters</button>
- <h3>About the archive</h3><p>Harper &amp; Foster family research · ${safe(archive.asOf || 'December 2026')}. Sources include census schedules, wills, vital records, family recollections and published genealogies. Some external archives require an account.</p>
+ <p>Start at the bottom of the tree. Select a name to see family connections, or follow the arrows up to earlier generations.</p>
+ <details><summary>${icon('Network')} Exploring the tree</summary>
+ <p>Drag or use the arrow keys to move. Pinch, scroll or use + and − to zoom. The house returns to recent generations. The frame fits the whole tree.</p>
+ <p>Press <kbd>/</kbd> to find a person. On a profile, choose <strong>Trace line</strong> to follow that person’s paths to the youngest generation.</p>
+ <p>Share a page or profile by link or QR code. New visitors need the family password. Use the lock to forget this browser.</p></details>
+ <details><summary>${icon('BookOpen')} Reading the records</summary>
+ <p>Each person counts once, even on multiple branches. Generations start at the youngest entry. The tree follows direct ancestors, so some siblings and children are absent.</p>
+ <p>Colors describe the evidence for each relationship. A dashed line crosses a hidden generation. “c.” means approximately. A slash between years reflects older calendars. Some dates are private.</p>
+ <p>Censuses show where a person lived on a particular date. They rarely establish where someone spent most of their life.</p>
+ <button data-act="filter" class="controls">${icon('SlidersHorizontal')} Evidence filters</button></details>
+ ${
+   archive.recent?.length
+     ? '<h3>Recent findings</h3>' +
+       archive.recent
+         .slice(0, 5)
+         .map(([id, title]) => row(P[id], title))
+         .join('')
+     : ''
+ }
+ ${
+   archive.recent?.length > 5
+     ? '<details><summary>Earlier findings (' +
+       (archive.recent.length - 5) +
+       ')</summary>' +
+       archive.recent
+         .slice(5)
+         .map(([id, title]) => row(P[id], title))
+         .join('') +
+       '</details>'
+     : ''
+ }
+ <h3>About the archive</h3><p>Research updated ${safe(archive.asOf || 'December 2026')}. Sources include censuses, wills, vital records, family recollections and published genealogies. Some archives require an account.</p>
  <small>Landscape · John Frederick Kensett, <a target="_blank" rel="noopener" href="https://www.metmuseum.org/art/collection/search/11310">Hudson River Scene</a>, The Metropolitan Museum of Art, public domain. Map data by Natural Earth. Icons by Lucide. Set in Lora and DM Sans.</small>
  ${contactNote()}`,
     'guide',
@@ -308,7 +434,7 @@ function row(p, sub = '', extra = '') {
 }
 function searchBox() {
   modal(
-    `<div class="findInput">${icon('Search', 21)}<input id="find" type="search" placeholder="Search by name, year or place" autocomplete="off" aria-label="Search all people">${btn('closeModal', 'X', 'Close')}</div><div id="results"></div>`,
+    `<div class="findInput">${icon('Search', 21)}<input id="find" type="search" placeholder="Name, year or place" autocomplete="off" aria-label="Search all people">${btn('closeModal', 'X', 'Close')}</div><div id="results"></div>`,
     'finder',
   );
   const input = $('#find');
@@ -324,7 +450,7 @@ function searchBox() {
             )
         : [162, 21419, 96, 21, 171352, 39, 21424].map((i) => P[i]).filter(Boolean);
     $('#results').innerHTML =
-      `<div class="eyebrow">${q ? list.length + ' matches across both sides' : 'Explore the archive'}</div>` +
+      `<div class="resultsCount" role="status">${q ? peopleCount(list.length) + ' across both sides' : 'Suggested profiles'}</div>` +
       list.map((p) => row(p)).join('') +
       (!list.length ? '<p>Try a shorter name or a different spelling.</p>' : '');
     $('#results').scrollTop = 0;
@@ -340,11 +466,7 @@ function searchBox() {
 }
 function showPerson(p, old) {
   const panel = $('#panel');
-  if (!panel.open) {
-    lastFocus = document.activeElement;
-    panel.show();
-    $('#scrim').hidden = false;
-  }
+  if (!panel.open) lastFocus ??= document.activeElement;
   const people = (label, items) =>
     items.length
       ? `<h4>${label}</h4>${items.map(([i, g]) => row(P[i], P[i].years || P[i].side, g ? badge(g) : '')).join('')}`
@@ -359,7 +481,7 @@ function showPerson(p, old) {
     .join('');
   const sources = p.refs.map(primaryLink).join('');
   const sourceJump = sources
-    ? `<button class="sourceJump" data-act="refs">${icon('BookOpen', 16)} View ${p.refs.length} sources ${icon('ChevronDown', 14)}</button>`
+    ? `<button class="sourceJump" data-act="refs">${icon('BookOpen', 16)} View ${p.refs.length} source${p.refs.length === 1 ? '' : 's'} ${icon('ChevronDown', 14)}</button>`
     : '';
   const path = p.routes
     .map(
@@ -374,7 +496,7 @@ function showPerson(p, old) {
           .join('')}</details>`,
     )
     .join('');
-  panel.innerHTML = `<div class="panelBar">${old && old !== p.id ? `<button class="prev" data-person="${old}">${icon('ChevronLeft', 16)} ${safe(P[old].name)}</button>` : '<span class="eyebrow">Family record</span>'}<div>${btn('share', 'Share2', 'Share profile')}${btn('close', 'X', 'Close profile')}</div></div>
+  panel.innerHTML = `<div class="panelBar">${P[old] && old !== p.id ? `<button class="prev" data-act="previous">${icon('ChevronLeft', 16)} <span>${safe(P[old].name)}</span></button>` : '<span class="profileLabel">Profile</span>'}<div>${btn('share', 'Share2', 'Share profile')}${btn('close', 'X', 'Close profile')}</div></div>
  <div class="profile"><div class="portrait">${stamp(p)}<div><h2 id="personName">${safe(p.name)}</h2><span>${safe([p.years, p.age != null ? 'Age ' + p.age : ''].filter(Boolean).join(' · '))}</span></div></div>
  <div class="meta">${badge(p.grade)} <span>${p.side} · ${gen(p.level)}</span></div>
  ${p.children.some(([, grade]) => grade !== p.grade) ? '<p class="caution">The evidence differs by child. See Family connections below for each relationship.</p>' : ''}
@@ -385,39 +507,68 @@ function showPerson(p, old) {
  ${life ? '<h3>Life & places</h3>' + life : ''}
  ${p.notes.length ? '<h3>From the records</h3>' + p.notes.map((t) => '<p>' + safe(t) + '</p>').join('') : ''}
  ${p.grade === 'family' && p.refs.length ? '<small>Family testimony supplies the relationship. Linked records provide additional context.</small>' : ''}
- ${p.private ? '<small class="privacy">Personal dates are kept private on this profile.</small>' : ''}
+ ${p.private ? '<small class="privacy">Personal dates are private.</small>' : ''}
  <h3>Family connections</h3>${people('Parents', p.parents)}${people(
    'Co-parents',
    p.mates.map((i) => [i]),
  )}${people('Children on this tree', p.children)}
- ${sources ? `<h3 id="profileRefs" tabindex="-1">Sources · ${p.refs.length}</h3><small>Open a record to check the details. Indexes and compiled trees are research leads.</small><div class="sources">${sources}</div>` : '<p>Family testimony is the only source for this entry. No independent public record is linked.</p>'}
+ ${sources ? `<h3 id="profileRefs" tabindex="-1">Sources · ${p.refs.length}</h3><small>Open a record to check the details. Indexes and compiled trees are research leads.</small><div class="sources">${sources}</div>` : '<p>This entry comes from family testimony. No public record is linked.</p>'}
  </div>`;
   panel.insertAdjacentHTML('beforeend', contactNote());
+  if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
   panel.querySelector('[data-act=close]').focus({ preventScroll: true });
 }
 function closeProfile() {
   navigate(state.view, 0, true);
 }
-function changeFilters() {
+function changeFilters(origin) {
   state.trace = 0;
   const options = $('#modal').open;
-  if (state.id) closeProfile();
+  const scroll = $('#modal').scrollTop;
+  const { grade, side, act } = origin.dataset;
+  sourceState.limit = sourceBatch;
   render();
-  if (options) filterPanel();
+  syncFilters();
+  if (options) {
+    filterPanel();
+    $('#modal').scrollTop = scroll;
+    $('#modal').onclose = () => {
+      $('#modal').onclose = null;
+      $('#status [data-act=filter]').focus({ preventScroll: true });
+    };
+  }
+  const selector = grade ? `[data-grade="${grade}"]` : side ? `[data-side="${side}"]` : `[data-act="${act}"]`;
+  (options ? $('#modal') : document).querySelector(selector)?.focus({ preventScroll: true });
 }
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button,a');
   if (!b) return;
   const { act, side, grade, person } = b.dataset;
+  // Let readers copy a name or a passage without opening the profile.
+  if (person && e.detail) {
+    const selection = window.getSelection();
+    if (
+      selection &&
+      !selection.isCollapsed &&
+      b.contains(selection.anchorNode) &&
+      b.contains(selection.focusNode)
+    )
+      return;
+  }
   if (side) {
     state.side = side;
-    changeFilters();
+    changeFilters(b);
     return;
   }
   if (grade) {
-    toggle(grade);
-    changeFilters();
+    if (!toggle(grade)) {
+      const message = 'Keep one evidence type selected.';
+      if ($('#modal').open) $('#filterHint').textContent = message;
+      else toast(message);
+      return;
+    }
+    changeFilters(b);
     return;
   }
   if (person) {
@@ -428,7 +579,7 @@ document.addEventListener('click', (e) => {
   }
   if (b.matches('nav a,.brand')) {
     e.preventDefault();
-    let v = b.hash.slice(1);
+    const v = b.hash.slice(1);
     if (b.classList.contains('brand')) {
       clearFilters();
       if (state.view === 'tree') render();
@@ -443,6 +594,9 @@ document.addEventListener('click', (e) => {
     return;
   }
   switch (act) {
+    case 'previous':
+      history.back();
+      break;
     case 'lock':
       familyAccess.forget();
       break;
@@ -457,6 +611,7 @@ document.addEventListener('click', (e) => {
       $('#profileRefs').scrollIntoView({ block: 'start' });
       break;
     case 'clear':
+      sourceState.limit = sourceBatch;
       sourceState.type = 'All sources';
       sourceState.q = '';
       clearFilters();
@@ -465,16 +620,14 @@ document.addEventListener('click', (e) => {
       viewState.query = '';
       viewState.exact = '';
       viewState.placeKind = 'All places';
+      viewState.region = '';
       render();
+      syncFilters();
       break;
     case 'search':
       searchBox();
       break;
     case 'filter':
-      if (state.trace) {
-        state.trace = 0;
-        render();
-      }
       filterPanel();
       break;
     case 'info':
@@ -483,12 +636,12 @@ document.addEventListener('click', (e) => {
     case 'reset':
       state.active = new Set(all);
       state.sure = false;
-      changeFilters();
+      changeFilters(b);
       break;
     case 'sure':
       state.sure = !state.sure;
       state.active = new Set(state.sure ? ['family', 'supported'] : all);
-      changeFilters();
+      changeFilters(b);
       break;
     case 'close':
       closeProfile();
@@ -499,16 +652,16 @@ document.addEventListener('click', (e) => {
     case 'trace': {
       const id = state.id;
       clearFilters();
-      navigate('tree');
       state.trace = id;
-      render();
-      locate(id, false);
+      history.pushState({}, '', routeHash('tree', 0));
+      route(false, true);
       break;
     }
     case 'untrace': {
       let id = state.trace;
       state.trace = 0;
       render();
+      syncFilters();
       if (id) locate(id, false);
       break;
     }
@@ -527,14 +680,20 @@ document.addEventListener('click', (e) => {
       else viewAction(act, b);
   }
 });
-$('#scrim').onclick = closeProfile;
-$('#modal').onclick = (e) => {
-  if (e.target === $('#modal')) {
-    let r = e.target.getBoundingClientRect();
-    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom)
-      e.target.close();
-  }
+$('#panel').oncancel = (e) => {
+  e.preventDefault();
+  closeProfile();
 };
+for (const dialog of $$('#panel,#modal')) {
+  dialog.onclick = (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) {
+      if (dialog.id === 'panel') closeProfile();
+      else dialog.close();
+    }
+  };
+}
 document.addEventListener('keydown', (e) => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
   if ($('#modal').open) {
@@ -552,21 +711,8 @@ document.addEventListener('keydown', (e) => {
     searchBox();
     return;
   }
-  if (state.id) {
-    if (e.key === 'Escape') closeProfile();
-    if (e.key === 'Tab') {
-      const opts = $$('#panel button,#panel summary,#panel a').filter((b) => b.offsetWidth);
-      if (e.shiftKey && e.target === opts[0]) {
-        e.preventDefault();
-        opts.at(-1).focus();
-      }
-      if (!e.shiftKey && e.target === opts.at(-1)) {
-        e.preventDefault();
-        opts[0].focus();
-      }
-    }
-  } else if (state.view === 'tree') treeKey(e);
+  if (!state.id && state.view === 'tree') treeKey(e);
 });
 document.body.classList.remove('locked');
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
 route();
