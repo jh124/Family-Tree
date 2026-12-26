@@ -35,6 +35,7 @@ const pretty = (x) =>
     .replace('ABT ', 'c. ')
     .replace('BEF ', 'before ')
     .replace('BET ', '')
+    .replace(/^FROM (.+?) TO (.+)$/, '$1 – $2')
     .replace(' AND ', '–')
     .replace(/[A-Z]{3}/g, (s) => s[0] + s.slice(1).toLowerCase());
 const year = (s) => +(s?.match(/\d{4}/)?.[0] || 0);
