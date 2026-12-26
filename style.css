@@ -1102,6 +1102,29 @@ h4 {
 .guide details .controls {
   margin-bottom: 14px;
 }
+.searchField,
+.searchField label {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
+}
+.searchField label {
+  height: 100%;
+  gap: 10px;
+}
+.searchField input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+  display: none;
+}
+.searchField .square {
+  flex: 0 0 var(--control);
+  height: var(--control);
+  color: var(--muted);
+}
+.searchField:has(:placeholder-shown) .square {
+  display: none;
+}
 .findInput {
   position: sticky;
   top: 0;
@@ -1109,6 +1132,10 @@ h4 {
   gap: 13px;
   border-bottom: 1px solid var(--line);
   padding: 14px 0;
+}
+.findInput > button {
+  min-height: var(--control);
+  color: var(--green);
 }
 #find {
   border: none;
@@ -1196,7 +1223,8 @@ h4 {
 .listTools:has(input) {
   width: min(62%, 640px);
 }
-.listTools > label,
+.listTools > .select,
+.listTools > .searchField,
 .regionPicker .select {
   display: flex;
   align-items: center;
@@ -1207,11 +1235,8 @@ h4 {
   min-width: 0;
   position: relative;
 }
-.listTools label:has(input) {
-  flex: 1;
+.listTools .searchField label {
   padding: 0 14px;
-  gap: 10px;
-  min-width: 0;
 }
 .listTools input {
   width: 100%;
@@ -1220,7 +1245,7 @@ h4 {
   outline: none;
   min-width: 0;
 }
-.listTools label:has(input):focus-within,
+.listTools .searchField:focus-within,
 .findInput:focus-within {
   border-color: var(--green);
   box-shadow: 0 2px var(--green);
@@ -2039,7 +2064,7 @@ body:not(.locked) #gate {
   .listTools {
     gap: 8px;
   }
-  .listTools label:has(input) {
+  .listTools .searchField label {
     padding: 0 10px;
     gap: 6px;
   }
@@ -2250,9 +2275,6 @@ body:not(.locked) #gate {
   .listTools {
     gap: 8px;
   }
-  .listTools label:has(input) {
-    padding: 0 10px;
-  }
   .listTools .select:has(#kind) {
     flex: 1;
   }
@@ -2396,7 +2418,7 @@ body:not(.locked) #gate {
   .listTools:has(#filterPeople) {
     grid-template-columns: minmax(0, 1fr);
   }
-  .listTools label:has(input) {
+  .listTools .searchField label {
     padding: 0 8px;
   }
   .profile .personRow .stamp {

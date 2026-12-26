@@ -23,7 +23,10 @@ function layout(title, tools, html) {
     <div class="end"><button data-act="info">${icon('BookOpen', 16)} Archive guide</button></div></div>`;
 }
 function searchField(id, value, label, placeholder) {
-  return `<label>${icon('Search', 18)}<input id="${id}" type="search" aria-label="${label}" placeholder="${placeholder}" value="${safe(value)}"></label>`;
+  return `<div class="searchField">
+    <label>${icon('Search', 18)}<input id="${id}" type="search" aria-label="${label}" placeholder="${placeholder}" value="${safe(value)}"${id === 'find' ? ' autocomplete="off"' : ''}></label>
+    ${btn('clearSearch', 'X', 'Clear search')}
+  </div>`;
 }
 function refreshView(draw, control) {
   draw();

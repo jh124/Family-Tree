@@ -434,7 +434,10 @@ function row(p, sub = '', extra = '') {
 }
 function searchBox() {
   modal(
-    `<div class="findInput">${icon('Search', 21)}<input id="find" type="search" placeholder="Name, year or place" autocomplete="off" aria-label="Search all people">${btn('closeModal', 'X', 'Close')}</div><div id="results"></div>`,
+    `<div class="findInput">
+      ${searchField('find', '', 'Search all people', 'Name, year or place')}
+      <button data-act="closeModal">Close</button>
+    </div><div id="results"></div>`,
     'finder',
   );
   const input = $('#find');
@@ -610,6 +613,13 @@ document.addEventListener('click', (e) => {
       $('#profileRefs').focus({ preventScroll: true });
       $('#profileRefs').scrollIntoView({ block: 'start' });
       break;
+    case 'clearSearch': {
+      const input = b.closest('.searchField').querySelector('input');
+      input.value = '';
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      if (!e.detail) input.focus({ preventScroll: true });
+      break;
+    }
     case 'clear':
       sourceState.limit = sourceBatch;
       sourceState.type = 'All sources';
@@ -679,6 +689,10 @@ document.addEventListener('click', (e) => {
       if (state.view === 'tree') treeAction(act, b);
       else viewAction(act, b);
   }
+});
+// Keep the keyboard open while editing, without opening it for a prefilled search.
+document.addEventListener('pointerdown', (e) => {
+  if (e.target.closest('[data-act="clearSearch"]')) e.preventDefault();
 });
 $('#panel').oncancel = (e) => {
   e.preventDefault();
