@@ -2540,3 +2540,41 @@ body:not(.locked) #gate {
     gap: 5px;
   }
 }
+
+.archivePortrait {
+  margin: 18px 0 3px;
+  display: grid;
+  grid-template-columns: minmax(0, 40%) 1fr;
+  align-items: center;
+  gap: clamp(12px, 4vw, 22px);
+  border-block: 1px solid var(--line);
+  padding: 16px 0;
+}
+.archivePortrait img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 3px;
+  box-shadow: var(--shadow);
+}
+.archivePortrait figcaption {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.archivePortrait strong {
+  color: var(--dark);
+  font: 600 18px/1.3 var(--serif);
+}
+.archivePortrait figcaption a {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 44px;
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

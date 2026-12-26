@@ -476,12 +476,23 @@ function showPerson(p, old) {
       : '';
   const life = p.events
     .slice()
-    .sort((a, b) => (year(a[1]) || 9999) - (year(b[1]) || 9999))
+    .sort((a, b) => (orderedDate(a[1] || '') || Infinity) - (orderedDate(b[1] || '') || Infinity))
     .map(
       ([k, d, loc, refs]) =>
         `<div class="event"><span>${safe(k)}</span><div>${safe(pretty(d))}${loc ? `<small>${safe(loc)}</small>` : ''}${refs?.length ? citations(refs) : p.refs.length ? '<button class=general data-act=refs>Profile sources</button>' : ''}</div></div>`,
     )
     .join('');
+  const photo = !p.private && p.portrait;
+  const portrait = photo
+    ? `<figure class="archivePortrait">
+        <a href="${safe(reference(photo.ref).url)}" target="_blank" rel="noopener noreferrer" aria-label="Open portrait of ${safe(p.name)} at full size">
+          <img width="690" height="979" src="data:image/jpeg;base64,${safe(photo.jpeg)}" alt="Newspaper portrait of ${safe(p.name)}">
+        </a>
+        <figcaption><strong>${safe(photo.caption)}</strong><time>${safe(photo.date)}</time>
+          <a href="${safe(reference(photo.page).url)}" target="_blank" rel="noopener noreferrer">View full page ${icon('ExternalLink',14)}</a>
+        </figcaption>
+      </figure>`
+    : '';
   const sources = p.refs.map(primaryLink).join('');
   const sourceJump = sources
     ? `<button class="sourceJump" data-act="refs">${icon('BookOpen', 16)} View ${p.refs.length} source${p.refs.length === 1 ? '' : 's'} ${icon('ChevronDown', 14)}</button>`
@@ -504,6 +515,7 @@ function showPerson(p, old) {
  <div class="meta">${badge(p.grade)} <span>${p.side} · ${gen(p.level)}</span></div>
  ${p.children.some(([, grade]) => grade !== p.grade) ? '<p class="caution">The evidence differs by child. See Family connections below for each relationship.</p>' : ''}
  <div class="profileActions"><button class="primary" data-act="locate">${icon('Network')} Show in tree</button>${p.id === 1 ? '' : '<button class="controls" data-act="trace">' + icon('Route', 16) + ' Trace line</button>'}</div>
+ ${portrait}
  ${sourceJump}
  ${path}
  ${!p.supported ? '<p class="caution">At least one link on the way to this person needs more evidence.</p>' : ''}
