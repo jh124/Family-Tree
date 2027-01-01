@@ -13,7 +13,8 @@ vm.runInNewContext(
     `
 for(const ref of Object.keys(archive.sources))assert.ok(/^https?:/.test(reference(ref).url) ||
   (/^PK[0-9]+$/.test(ref) && reference(ref).url === '' &&
-   reference(ref).type === 'Family papers' && !primaryLink(ref).includes('href=') && !citations(ref).includes('href=')),ref)
+   reference(ref).type === 'Family papers' && [primaryLink(ref),citations(ref)].every(x =>
+    x.includes('<button ') && x.includes('data-paper="'+ref+'"') && !x.includes('href='))),ref)
 for(const refs of [...Object.values(storySources),...Object.values(childSources)])for(const id of refs.split(' ')) reference(id);
 for(const p of records){
  assert(p.name&&p.routes.length&&grades[p.grade]);

@@ -560,6 +560,7 @@ function changeFilters(origin) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('button,a');
   if (!b) return;
+  if (b.dataset.paper) return openPaper(b);
   const { act, side, grade, person } = b.dataset;
   // Let readers copy a name or a passage without opening the profile.
   if (person && e.detail) {

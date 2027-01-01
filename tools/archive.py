@@ -17,6 +17,8 @@ SITE = ROOT / 'family.js'
 TOOLS = ROOT / 'tools' / 'research.enc'
 PREFIX = 'const familyVault = '
 ROUNDS = 1200000
+PAPER_INDEX = ROOT / 'assets' / 'papers' / 'index.enc'
+PAPER_AAD = b'paper-index-v1'
 
 
 def encode(b):
@@ -81,6 +83,10 @@ def main():
         data = json.loads((PRIVATE / 'records.json').read_text(encoding='utf-8'))
         data.update(json.loads((PRIVATE / 'stories.json').read_text(encoding='utf-8')))
         script = (PRIVATE / 'tools/build.py').read_bytes()
+    # Keep the optional photo key inside the same password boundary.
+    papers = None
+    if action == 'rotate' and PAPER_INDEX.parent.exists():
+        papers = decrypted(cipher, json.loads(PAPER_INDEX.read_text()), PAPER_AAD)
     if action in ('init','rotate'):
         salt = os.urandom(24)
         rounds = ROUNDS
@@ -93,6 +99,11 @@ def main():
     tool = encrypted(cipher, script, b'research-v1')
     assert decrypted(cipher, vault, b'family-v1') == payload
     assert decrypted(cipher, tool, b'research-v1') == script
+    if papers is not None:
+        wrapped = encrypted(cipher, papers, PAPER_AAD)
+        if decrypted(cipher, wrapped, PAPER_AAD) != papers:
+            raise ValueError('Paper index verification failed')
+        PAPER_INDEX.write_text(json.dumps(wrapped, separators=(',', ':')) + '\n', encoding='ascii')
     SITE.write_text(PREFIX + json.dumps(vault, separators=(',', ':')) + ';\n', encoding='ascii')
     TOOLS.write_text(json.dumps(tool, separators=(',', ':')) + '\n', encoding='ascii')
     print('Encrypted and verified', len(data['people']), 'profiles and the research exporter.')
@@ -101,3 +112,4 @@ def main():
 if __name__ == '__main__':
     os.umask(0o077)
     main()
+

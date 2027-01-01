@@ -2578,3 +2578,116 @@ body:not(.locked) #gate {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+
+/* Family papers share the archive's dialog, focus handling and mobile controls. */
+.sources .paperSource {
+  justify-content: flex-start;
+  text-align: left;
+}
+.sources .paperSource:hover {
+  background: #f0f3eb;
+}
+.sources .paperSource svg, .sources .paperSource span small {
+  color: var(--green);
+}
+.cites .paperRef:hover {
+  background: #d8e7d9;
+}
+#modal.paperViewer {
+  width: min(920px, 96vw);
+  max-width: 96vw;
+  height: 94vh;
+  height: 94dvh;
+  max-height: 100%;
+  overflow: hidden;
+  padding: 0;
+}
+#modal.paperViewer[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.paperHeading, .paperTools, .paperZoom {
+  display: flex;
+  align-items: center;
+}
+.paperHeading {
+  padding: 5px 10px 5px 18px;
+  gap: 10px;
+}
+#modal.paperViewer h2 {
+  font-size: clamp(17px, 4.8vw, 22px);
+  flex: 1;
+}
+.paperHeading span, .paperCount small {
+  color: var(--muted);
+}
+.paperStage {
+  background: #e4e9e3;
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline-offset: -3px;
+  min-width: 0;
+}
+.paperStage img {
+  display: block;
+  object-fit: contain;
+  margin: auto;
+}
+.paperNotice {
+  height: 100%;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 14px;
+  padding: 18px;
+  text-align: center;
+}
+.paperTools {
+  padding: 6px 12px;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.paperViewer .square {
+  width: 44px;
+  height: 44px;
+  flex: none;
+}
+.paperCount {
+  width: 110px;
+  font-size: 15px;
+  text-align: center;
+  font-weight: 700;
+}
+.paperCount small {
+  font-weight: 400;
+  font-size: 13px;
+}
+.paperZoom {
+  margin-left: 20px;
+  padding-left: 20px;
+  border-left: 1px solid var(--line);
+}
+@media (max-width: 450px), (max-height: 500px) {
+  #modal.paperViewer {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .paperTools {
+    padding: 4px;
+  }
+  .paperCount {
+    width: clamp(82px, 25vw, 102px);
+    font-size: 13px;
+  }
+  .paperZoom {
+    margin-left: auto;
+    padding-left: 4px;
+  }
+  .cites .paperRef {
+    min-height: 40px;
+  }
+}

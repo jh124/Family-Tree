@@ -66,12 +66,26 @@ const familyAccess = (() => {
     return JSON.parse(new TextDecoder().decode(result));
   }
 
-  function openSite(data, saved) {
+  // Hold the same non-exportable key even when IndexedDB is unavailable.
+  let activeKey;
+  async function openPaperIndex(envelope) {
+    if (!archive || !activeKey) throw new Error('Archive locked');
+    const plain = await crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv: bytes(envelope.iv), additionalData: utf8.encode('paper-index-v1') },
+      activeKey, bytes(envelope.body),
+    );
+    const index = JSON.parse(new TextDecoder().decode(plain));
+    index.key = await crypto.subtle.importKey('raw', bytes(index.key), 'AES-GCM', false, ['decrypt']);
+    return index;
+  }
+
+  function openSite(data, saved, key) {
+    activeKey = key;
     input.value = '';
     remembered = saved;
     archive = data;
     const app = document.createElement('script');
-    app.src = './app.js?access=10';
+    app.src = './app.js?access=11';
     app.onload = () => {
       gate.remove();
       if (!saved) toast('Browser storage unavailable. Enter the password again next visit.');
@@ -120,7 +134,7 @@ const familyAccess = (() => {
       () => true,
       () => false,
     );
-    openSite(data, saved);
+    openSite(data, saved, key);
   };
 
   function showPassword(hidden) {
@@ -133,6 +147,8 @@ const familyAccess = (() => {
   }
 
   function lock() {
+    activeKey = null;
+    window.dispatchEvent(new Event('archive-lock'));
     document.body.hidden = true;
     history.replaceState(null, '', location.pathname);
     location.reload();
@@ -174,7 +190,7 @@ const familyAccess = (() => {
     if (key) {
       try {
         const data = await decrypt(key);
-        openSite(data, true);
+        openSite(data, true, key);
         return;
       } catch {
         await stored('clear').catch(() => {});
@@ -183,5 +199,5 @@ const familyAccess = (() => {
     ready();
   }
   start();
-  return { forget };
+  return { forget, openPaperIndex };
 })();

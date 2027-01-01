@@ -18,7 +18,13 @@ Run the following from the repository root using Python 3.10+ with the cryptogra
 4. Run `node tools/check.cjs` and then `python3 tools/archive.py pack`. This preserves remembered browsers and creates fresh initialization vectors. Check both family.js and tools/research.enc into the same commit. Check the staged files for plaintext before pushing.
 5. Test the password screen, returning browser, lock button, profile links and all six views. Verify the Pages build.
 
-To change the password, run `python3 tools/archive.py rotate` on the most recent encrypted files. It prompts for the current and new passwords, generates a new salt and re-encrypts both files. Publish them together. Browsers will need the new password after loading the updated archive.
+To change the password, run `python3 tools/archive.py rotate` on the most recent encrypted files. It prompts for the current and new passwords, generates a new salt and re-encrypts both files. If encrypted family papers are present, rotation also rewraps their index. Publish `assets/papers/index.enc` with both rotated files. Browsers will need the new password after loading the updated archive.
+
+## Family papers
+
+Use `python3 -B tools/papers.py /path/to/originals` in a private staging copy with no existing `assets/papers` directory. Keep originals outside the site. The tool reads the numbered JPEG references in the encrypted citations. It encrypts only referenced pages, with a random key and a unique authenticated file per photo. The encrypted index wraps that key, the private photo numbers, the citation titles and the file mapping. Ordinary tree updates preserve the index. If photo citations change, build a replacement set and test it before publishing. An outdated title or a missing page produces a visible error.
+
+A visitor with archive access can copy the photos. Before publishing a new set, review the originals for sensitive details and get authorization to give every unlocked visitor the same access. Use a strong unique archive password before first publication of sensitive pages. Never put originals, a plaintext mapping, or passwords in public history. Rotating the password cannot revoke older copies.
 
 ## Credits
 
